@@ -1,5 +1,4 @@
 ---
-import { blogCoverUrl} from '@utils/url-utils'
 import PostCard from '@components/PostCard.astro';
 import type { CollectionEntry } from 'astro:content';
 import { getPostCategories } from '@utils/blog-taxonomy';
@@ -15,8 +14,7 @@ const blogEntries = page.data as CollectionEntry<'blog'>[];
 const resolvedCovers = await Promise.all(
     blogEntries.map(async (entry) => {
         const categories = getPostCategories(entry, currentLang);
-        const userImage = blogCoverUrl(entry.data.image, entry.id);
-        return resolveCoverImage(entry.id, userImage, entry.data.title, categories);
+        return resolveCoverImage(entry, categories);
     }),
 );
 

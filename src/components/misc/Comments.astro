@@ -11,7 +11,7 @@ import { externalUrlsConfig } from "../../config";
     <span>评论</span>
   </h2>
   <div class="giscus-wrap">
-    <div class="giscus" data-repo={externalUrlsConfig.githubRepo} data-repo-id={externalUrlsConfig.giscusRepoId}></div>
+    <div class="giscus" data-repo={externalUrlsConfig.githubRepo} data-repo-id={externalUrlsConfig.giscusRepoId} data-category-id={externalUrlsConfig.giscusCategoryId}></div>
     <div class="giscus-status" data-giscus-status aria-live="polite">
       <div class="giscus-status__loading">
         <span class="giscus-status__spinner" aria-hidden="true"></span>
@@ -111,7 +111,7 @@ import { externalUrlsConfig } from "../../config";
         repo: container.dataset.repo || '',
         repoId: container.dataset.repoId || '',
         category: 'General',
-        categoryId: 'DIC_kwDORRKvYM4DAamD',
+        categoryId: container.dataset.categoryId || '',
         term: pageUrl.pathname.length > 1 ? pageUrl.pathname.slice(1).replace(/\.\w+$/, '') : 'index',
         description,
         backLink: canonicalUrl,

@@ -488,8 +488,11 @@ function initMobileBottomNav() {
   const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
 
   links.forEach((link) => {
-    const href = link.getAttribute('href')?.replace(/\/+$/, '') || '';
-    const isActive = href === currentPath || (href !== '/' && currentPath.startsWith(href));
+    const linkHref = link.getAttribute('href');
+    if (!linkHref) return;
+    const href = linkHref.replace(/\/+$/, '') || '/';
+    const isActive = href === currentPath ||
+      (!link.hasAttribute('data-nav-home') && currentPath.startsWith(href + '/'));
     link.classList.toggle('is-active', isActive);
     if (isActive) {
       link.setAttribute('aria-current', 'page');
@@ -500,5 +503,4 @@ function initMobileBottomNav() {
 }
 
 document.addEventListener('astro:page-load', initMobileBottomNav);
-document.addEventListener('astro:after-swap', initMobileBottomNav);
 </script>
