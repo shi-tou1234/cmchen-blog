@@ -173,12 +173,6 @@ const serializedCategoryCounts = JSON.stringify(
                     const postSummary = buildPostPreview(post.data.description || '', post.body || '', 80);
                     const shortSummary = truncateText(postSummary, 30);
                     const readingMinutes = estimateReadingMinutes(post.body || '');
-                    const publishedAt = post.data.pubDate instanceof Date
-                      ? post.data.pubDate
-                      : new Date(post.data.pubDate);
-                    const monthMark = String(publishedAt.getMonth() + 1).padStart(2, '0');
-                    const dayMark = String(publishedAt.getDate()).padStart(2, '0');
-                    const yearMark = String(publishedAt.getFullYear()).slice(-2);
                     return (
                       <a
                         href={getRelativeLocaleUrl(language, `/blog/${post.id}`)}
@@ -188,15 +182,9 @@ const serializedCategoryCounts = JSON.stringify(
                       >
                         <div class="grid items-center gap-3 md:grid-cols-[6.5rem_minmax(0,1fr)_8rem]">
                           <div class="flex flex-col gap-1 shrink-0">
-                            <time
-                              class="archive-explorer__date-mark"
-                              datetime={publishedAt.toISOString()}
-                              aria-label={dateFormatter.format(post.data.pubDate)}
-                            >
-                              <span class="archive-explorer__date-month" aria-hidden="true">{monthMark}</span>
-                              <span class="archive-explorer__date-day" aria-hidden="true">{dayMark}</span>
-                              <span class="archive-explorer__date-year" aria-hidden="true">'{yearMark}</span>
-                            </time>
+                            <div class="text-lg text-[var(--text-color)]/72">
+                              {dateFormatter.format(post.data.pubDate)}
+                            </div>
                             <div class="archive-explorer__reading-time inline-flex items-center gap-1 text-xs text-[var(--text-color)]/45">
                               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -1524,61 +1512,42 @@ const serializedCategoryCounts = JSON.stringify(
     contain: layout style paint;
   }
 
-  /* 归档时间轴：大号月日作日期锚点，虚线连接相邻文章（沿用关于页的杂志日期语言） */
   .archive-explorer__post {
     position: relative;
-    border-bottom: 1px dashed var(--border-color);
-    transition: padding-left 0.22s ease, background-color 0.22s ease;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
-  .archive-explorer__post:hover,
-  .archive-explorer__post:focus-visible {
-    padding-left: 0.75rem;
-    background: color-mix(in srgb, var(--hover-bg-color) 45%, transparent);
+  /* 悬停点缀：左侧主题色竖条从中间生长（与侧边栏活动指示条同语言） */
+  .archive-explorer__post::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2px;
+    height: 55%;
+    border-radius: 999px;
+    background: var(--link-color);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.2);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
   }
 
-  .archive-explorer__date-mark {
-    flex: 0 0 4.6rem;
-    display: flex;
-    align-items: baseline;
-    gap: 0.18rem;
-    color: color-mix(in srgb, var(--link-color) 26%, var(--border-color));
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    white-space: nowrap;
-    transition: color 0.22s ease;
-  }
-
-  .archive-explorer__post:hover .archive-explorer__date-mark,
-  .archive-explorer__post:focus-visible .archive-explorer__date-mark {
-    color: var(--link-color);
-  }
-
-  .archive-explorer__date-month {
-    font-size: 1.75rem;
-    font-weight: 800;
-    letter-spacing: -0.06em;
-  }
-
-  .archive-explorer__date-day {
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-
-  .archive-explorer__date-year {
-    font-size: 0.68rem;
-    opacity: 0.75;
+  .archive-explorer__post:hover::before,
+  .archive-explorer__post:focus-visible::before {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
   }
 
   .archive-explorer__post:hover .archive-explorer__post-title,
   .archive-explorer__post:focus-visible .archive-explorer__post-title {
     color: var(--link-color);
-    transform: translateX(3px);
+    transform: translateX(6px);
   }
 
   .archive-explorer__post:hover .archive-explorer__post-tag,
   .archive-explorer__post:focus-visible .archive-explorer__post-tag {
-    transform: translateX(-0.2rem);
+    transform: translateX(-0.3rem);
   }
 
   .archive-explorer__post[hidden],
@@ -1712,6 +1681,11 @@ const serializedCategoryCounts = JSON.stringify(
     white-space: nowrap;
   }
 
+  .archive-explorer__post > div > div:first-child > div:first-child {
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
   .archive-explorer__post-title {
     min-width: 0;
     max-width: 100%;
@@ -1744,7 +1718,7 @@ const serializedCategoryCounts = JSON.stringify(
     .archive-explorer__chip,
     .archive-explorer__chip::before,
     .archive-explorer__post,
-    .archive-explorer__date-mark,
+    .archive-explorer__post::before,
     .archive-explorer__year-header,
     .archive-explorer__month-header,
     .archive-explorer__toggle-all,
@@ -1754,11 +1728,8 @@ const serializedCategoryCounts = JSON.stringify(
 
     .archive-explorer__chip:hover,
     .archive-explorer__chip:active,
-    .archive-explorer__post:hover,
-    .archive-explorer__post:focus-visible,
     .archive-explorer__post:hover .archive-explorer__post-title,
     .archive-explorer__post:hover .archive-explorer__post-tag {
-      padding-left: 0;
       transform: none;
     }
   }
@@ -1772,16 +1743,8 @@ const serializedCategoryCounts = JSON.stringify(
     }
 
     .archive-explorer__post > div {
-      grid-template-columns: 3.5rem minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       row-gap: 0.35rem;
-    }
-
-    .archive-explorer__date-mark {
-      flex-basis: 3.5rem;
-    }
-
-    .archive-explorer__date-month {
-      font-size: 1.45rem;
     }
 
     .archive-explorer__post-title {
@@ -1802,7 +1765,8 @@ const serializedCategoryCounts = JSON.stringify(
       line-height: 1.9;
     }
 
-    .archive-explorer__post-title::after {
+    .archive-explorer__post-title::after,
+    .archive-explorer__post::before {
       display: none;
     }
 
