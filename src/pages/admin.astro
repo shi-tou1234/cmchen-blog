@@ -38,15 +38,13 @@ const pageTitle = `后台管理 - ${siteConfig.title}`;
     hasValidSession,
   } from "@/utils/admin";
 
-  // Initialize all handlers
+  // 先恢复连接设置，再初始化编辑器：草稿作用域依赖已保存的分支
   initLoginHandlers(loadPostList);
+  loadGitHubDraft();
   initGitHubConnectionHandlers();
   initPostHandlers();
   initExportHandlers();
   initSiteSettingsHandlers();
-
-  // Load saved state
-  loadGitHubDraft();
 
   // Auto-load post list + site settings if already logged in
   if (hasValidSession()) {

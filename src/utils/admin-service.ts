@@ -686,6 +686,19 @@ export class AdminService {
     }
   }
 
+  /** null 只允许创建；已有文章只能更新编辑器已读取的版本。 */
+  async savePostVersion(filePath: string, content: string, message: string, token: string, branch: string, expectedSha: string | null): Promise<string | undefined> {
+    const current = await this.getFileSha(filePath, token, branch);
+    if ((current ?? null) !== expectedSha) {
+      throw new Error(expectedSha ? "远端文章版本已变化，请重新载入核对" : "目标路径已有文章，请改名或明确载入该文章后编辑");
+    }
+    const response = await this.githubRequest(this.contentsApiPath(filePath), token, {
+      method: "PUT",
+      body: JSON.stringify({ message, content: utf8ToBase64(content), branch, ...(expectedSha ? { sha: expectedSha } : {}) }),
+    });
+    return typeof response?.content?.sha === "string" ? response.content.sha : undefined;
+  }
+
   /**
    * 上传二进制文件（content 已是 base64 编码）
    */
@@ -742,6 +755,71 @@ export class AdminService {
     return true;
   }
 
+  private async getBranchHead(branch: string, token: string): Promise<string> {
+    const ref = await this.githubRequest(
+      this.repoApiPath(`/git/ref/heads/${encodeURIComponent(branch)}?t=${Date.now()}`), token,
+    );
+    if (typeof ref?.object?.sha !== "string" || !ref.object.sha) throw new Error("无法读取分支最新提交");
+    return ref.object.sha;
+  }
+
+  async scanDeleteSnapshot(path: string, directory: boolean, token: string, branch: string) {
+    const commitSha = await this.getBranchHead(branch, token);
+    const commit = await this.githubRequest(this.repoApiPath(`/git/commits/${commitSha}`), token);
+    const baseTree = commit?.tree?.sha;
+    if (typeof baseTree !== "string" || !baseTree) throw new Error("无法读取待删除版本的目录树");
+    const tree = await this.githubRequest(this.repoApiPath(`/git/trees/${baseTree}?recursive=1`), token);
+    if (tree?.truncated !== false || !Array.isArray(tree.tree)) throw new Error("目录清单不完整，未执行删除");
+    const paths: string[] = [];
+    for (const item of tree.tree) {
+      if (typeof item?.path !== "string") throw new Error("目录清单格式异常，未执行删除");
+      if (!(directory ? item.path.startsWith(`${path}/`) : item.path === path) || item.type === "tree") continue;
+      if (item.type !== "blob") throw new Error("目标含不支持的条目，未执行删除");
+      paths.push(item.path);
+    }
+    return { branch, commitSha, baseTree, paths };
+  }
+
+  async deleteFilesBatch(
+    snapshot: Awaited<ReturnType<AdminService["scanDeleteSnapshot"]>>,
+    message: string,
+    token: string,
+    assertCurrent = () => {},
+  ): Promise<void> {
+    const { paths, branch, commitSha, baseTree } = snapshot;
+    const unique = [...new Set(paths)];
+    if (unique.length === 0) throw new Error("没有已确认的文件");
+    const validateHead = async () => {
+      if (await this.getBranchHead(branch, token) !== commitSha) {
+        throw new Error("分支提交已变化，请重新扫描并确认");
+      }
+    };
+    await validateHead();
+
+    const tree = await this.githubRequest(this.repoApiPath("/git/trees"), token, {
+      method: "POST",
+      body: JSON.stringify({
+        base_tree: baseTree,
+        tree: unique.map((path) => ({ path, mode: "100644", type: "blob", sha: null })),
+      }),
+    });
+    if (!tree?.sha) throw new Error("创建删除树失败");
+
+    const newCommit = await this.githubRequest(this.repoApiPath("/git/commits"), token, {
+      method: "POST",
+      body: JSON.stringify({ message, tree: tree.sha, parents: [commitSha] }),
+    });
+    if (!newCommit?.sha) throw new Error("创建删除提交失败");
+
+    await validateHead();
+    assertCurrent();
+    await this.githubRequest(
+      this.repoApiPath(`/git/refs/heads/${encodeURIComponent(branch)}`),
+      token,
+      { method: "PATCH", body: JSON.stringify({ sha: newCommit.sha, force: false }) },
+    );
+  }
+
   /**
    * 获取指定文件的 SHA（用于更新/删除）
    * @returns SHA 字符串，文件不存在时返回 undefined
@@ -779,6 +857,7 @@ export class AdminService {
     prefix: string,
     token: string,
     branch: string,
+    allowReadonlyFallback = true,
   ): Promise<string[]> {
     // 策略 1: Git Trees API
     try {
@@ -796,7 +875,8 @@ export class AdminService {
       console.warn("[admin] listFilesByPrefix: Contents API 失败，尝试 CDN:", err);
     }
 
-    // 策略 3: CDN
+    // 策略 3: CDN（只读兜底，可能陈旧；危险操作可关掉）
+    if (!allowReadonlyFallback) return [];
     return this.listByCdn(prefix, branch);
   }
 
@@ -810,6 +890,10 @@ export class AdminService {
       `/git/trees/${encodeURIComponent(branch)}?recursive=1`,
     );
     const tree = await this.githubRequest(apiPath, token);
+    // 危险操作不能用截断结果：部分清单会让删除只覆盖一部分文件。
+    if (tree?.truncated === true) {
+      throw new Error("目录树过大且结果被截断，无法安全确定删除范围");
+    }
     const items = Array.isArray(tree?.tree) ? tree.tree : [];
 
     return items
@@ -854,8 +938,11 @@ export class AdminService {
             queue.push(itemPath);
           }
         }
-      } catch {
-        continue;
+      } catch (error) {
+        if (files.length > 0) {
+          throw new Error(`递归扫描 ${currentPath} 失败，拒绝使用不完整清单：${String(error)}`);
+        }
+        throw error;
       }
     }
 

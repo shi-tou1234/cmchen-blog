@@ -230,6 +230,10 @@ function getIntensityLevel(count: number, maxCount: number): number {
           <p class="mt-1 text-xs text-[var(--text-color)]/60">
             <span id="about-commit-total">{totalCommits} 次提交</span>
           </p>
+          <p id="about-heatmap-status" class="mt-1 text-xs text-[var(--text-color)]/70" role="status" hidden>
+            <span id="about-heatmap-status-text">提交数据暂时不可用 · 已显示上次统计</span>
+            <button id="about-heatmap-retry" type="button" class="ml-2 underline" hidden>重试</button>
+          </p>
         </div>
         <div class="flex items-center gap-2 text-xs text-[var(--text-color)]/65">
           <span>{labels.legendLow}</span>
@@ -414,7 +418,8 @@ function getIntensityLevel(count: number, maxCount: number): number {
       for (let page = 1; page <= 100; page += 1) {
         const url = `${externalUrlsConfig.githubApi}/repos/${externalUrlsConfig.githubRepo}/commits?sha=main&since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&per_page=100&page=${page}`;
         const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
-        if (!response.ok) break;
+        // 403/429 等响应不是「统计结束」，不能按 0 次提交覆盖静态快照
+        if (!response.ok) throw new Error(`GitHub API ${response.status}`);
         const commits = await response.json();
         if (!Array.isArray(commits) || commits.length === 0) break;
 
@@ -454,8 +459,15 @@ function getIntensityLevel(count: number, maxCount: number): number {
         subtitleEl.setAttribute('data-total', String(total));
         renderHeatmapSubtitle();
       }
+
+      const statusEl = document.getElementById('about-heatmap-status');
+      if (statusEl) statusEl.hidden = true;
     } catch {
-      // 数据异常时跳过副标题渲染
+      // 失败就地说明，保留静态统计和页面其它内容
+      const statusEl = document.getElementById('about-heatmap-status');
+      const retryBtn = document.getElementById('about-heatmap-retry');
+      if (statusEl) statusEl.hidden = false;
+      if (retryBtn instanceof HTMLButtonElement) retryBtn.hidden = false;
     }
   }
 
@@ -545,6 +557,12 @@ function getIntensityLevel(count: number, maxCount: number): number {
     if (document.getElementById('about-heatmap-subtitle')) {
       renderHeatmapSubtitle();
       refreshCommitHeatmap();
+    }
+
+    const heatmapRetry = document.getElementById('about-heatmap-retry');
+    if (heatmapRetry instanceof HTMLButtonElement && !heatmapRetry.dataset.bound) {
+      heatmapRetry.addEventListener('click', () => void refreshCommitHeatmap());
+      heatmapRetry.dataset.bound = '1';
     }
 
     initHeatmapTooltip();

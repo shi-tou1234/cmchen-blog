@@ -42,10 +42,17 @@ const navToolsLabel = '工具栏';
       <Header />
     </div>
     <main id="main-content" class="relative z-10 flex-grow transition-fade pt-[var(--header-height)] md:pt-[var(--header-height-lg)]">
+      {updateNotice && (
+        <aside id="blog-update-notice" class="blog-update-notice" aria-label="文章更新提示" hidden>
+          <span class="blog-update-notice__dot" aria-hidden="true"></span>
+          <span class="blog-update-notice__text">已更新 · <a href={updateNotice.url}>查看文章</a></span>
+          <button id="blog-update-notice-close" type="button" aria-label="关闭更新提示" class="blog-update-notice__close">×</button>
+        </aside>
+      )}
       <slot />
     </main>
 
-    <div id="blog-guide-modal" class="hidden fixed inset-0 z-[var(--z-guide)]" role="dialog" aria-modal="true" aria-labelledby="blog-guide-title">
+    <div id="blog-guide-modal" class="hidden fixed inset-0 z-[var(--z-guide)]" role="dialog" aria-modal="true" aria-labelledby="blog-guide-title" aria-hidden="true" inert>
       <div id="blog-guide-mask" class="absolute inset-0 bg-black/30 backdrop-blur-[2px]"></div>
       <div class="relative z-10 h-full overflow-y-auto px-4 pt-24 pb-6 md:pt-28">
       <div class="blog-guide-panel mx-auto w-[min(94vw,920px)] rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)] p-6 text-[var(--text-color)] shadow-[0_8px_24px_var(--shadow-color)]">
@@ -65,39 +72,6 @@ const navToolsLabel = '工具栏';
       </div>
       </div>
     </div>
-
-    {updateNotice && (
-      <div id="blog-update-modal" class="hidden fixed inset-0 z-[var(--z-update)]" role="dialog" aria-modal="true" aria-labelledby="blog-update-title">
-        <div id="blog-update-mask" class="absolute inset-0 bg-black/35 backdrop-blur-[2px]"></div>
-        <div class="relative z-10 flex min-h-full items-center justify-center px-4 py-10">
-          <div class="blog-update-panel w-[min(92vw,560px)] rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)] p-6 shadow-[0_12px_30px_var(--shadow-color)] text-[var(--text-color)]">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="blog-update-title" class="text-2xl font-bold">博客有新更新</h2>
-                <p class="mt-1 text-sm text-[var(--text-color)]/78">检测到你上次访问后有新内容更新。</p>
-              </div>
-              <button id="blog-update-close-btn" type="button" class="rounded-lg border border-[var(--border-color)] px-3 py-1.5 text-sm hover:bg-[var(--hover-bg-color)]">关闭</button>
-            </div>
-
-            <div class="mt-5 rounded-lg border border-[var(--border-color)]/70 bg-[var(--hover-bg-color)]/25 px-4 py-3">
-              <p class="text-sm text-[var(--text-color)]/70">最新更新</p>
-              <p class="mt-1 text-base font-semibold leading-6">{updateNotice.title}</p>
-            </div>
-
-            <div class="mt-5 flex flex-wrap items-center gap-2">
-              <a
-                id="blog-update-jump-btn"
-                href={updateNotice.url}
-                class="inline-flex items-center rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm font-semibold hover:bg-[var(--hover-bg-color)]"
-              >
-                前往查看更新
-              </a>
-              <button id="blog-update-ignore-btn" type="button" class="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm hover:bg-[var(--hover-bg-color)]">稍后再看</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )}
 
     <!-- 移动端底部导航栏 -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation">
@@ -126,7 +100,7 @@ const navToolsLabel = '工具栏';
     <Search />
     <KeyboardShortcuts />
 
-    <button id="backtop-global" title="回到顶部" class="fixed bottom-[8vh] right-6 w-10 h-10 rounded-full bg-[--bg-color] cursor-pointer items-center justify-center z-[var(--z-backtop)] transition-all duration-300 opacity-90 border-0 hover:scale-110 active:scale-90 hover:shadow-[0_4px_15px_color-mix(in_srgb,var(--link-color)_35%,transparent)]" style="display:none">
+    <button id="backtop-global" title="回到顶部" class="fixed bottom-[8vh] right-6 w-10 h-10 rounded-full bg-[--bg-color] cursor-pointer items-center justify-center z-[var(--z-backtop)] transition-all duration-300 opacity-90 border-0 hover:scale-110 press-feedback hover:shadow-[0_4px_15px_color-mix(in_srgb,var(--link-color)_35%,transparent)]" style="display:none">
       <svg class="absolute top-0 left-0 w-full h-full -rotate-90" viewBox="0 0 48 48">
         <circle id="circle-global" cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle>
         <circle id="progress-circle-global" cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="0 125.6" stroke-linecap="round"></circle>
@@ -138,8 +112,9 @@ const navToolsLabel = '工具栏';
 
 
 <script>
-  // 打包脚本：把 trapFocus 挂到 window，供下方 define:vars 内联脚本使用（内联脚本不能写 import）
-  import { trapFocus } from "../utils/modal";
+  // define:vars 内联脚本不能写 import，由这里的模块脚本把统一弹层 API 挂到 window
+  import { createModalController, setBodyScrollLocked, trapFocus } from "../utils/modal";
+  (window as any).__blogModalApi = { createModalController, setBodyScrollLocked, trapFocus };
   (window as any).__blogTrapFocus = trapFocus;
 </script>
 
@@ -154,23 +129,7 @@ const navToolsLabel = '工具栏';
     return rawPath;
   }
 
-  const blogGuideSeenKey = "cmchen_blog_guide_seen_v1";
   const blogUpdateSeenVersionKey = "cmchen_blog_update_seen_version_v1";
-  const guideHideDuration = 260;
-  let guideHideTimer = null;
-  let updateHideTimer = null;
-
-  function setPageScrollLocked(locked) {
-    if (locked) {
-      document.documentElement.style.overflow = "hidden";
-      document.body.style.overflow = "hidden";
-      document.body.style.touchAction = "none";
-    } else {
-      document.documentElement.style.overflow = "";
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
-    }
-  }
 
   function safeStorageGet(key) {
     try {
@@ -189,44 +148,8 @@ const navToolsLabel = '工具栏';
     }
   }
 
-  function syncPageScrollLock() {
-    const guideOpen = document.getElementById("blog-guide-modal")?.classList.contains("is-open");
-    const updateOpen = document.getElementById("blog-update-modal")?.classList.contains("is-open");
-    setPageScrollLocked(Boolean(guideOpen || updateOpen));
-  }
-
   function shouldEnableGuide() {
     return !window.location.pathname.includes("/admin");
-  }
-
-  function setGuideVisible(visible) {
-    const modal = document.getElementById("blog-guide-modal");
-    const openBtn = document.getElementById("blog-guide-open-btn");
-    if (!modal || !openBtn) return;
-
-    if (guideHideTimer) {
-      clearTimeout(guideHideTimer);
-      guideHideTimer = null;
-    }
-
-    if (visible) {
-      modal.classList.remove("hidden");
-      requestAnimationFrame(() => {
-        modal.classList.add("is-open");
-        syncPageScrollLock();
-      });
-      // 打开后把焦点移进弹窗
-      const closeBtn = document.getElementById("blog-guide-close-btn");
-      if (closeBtn) closeBtn.focus();
-    } else {
-      modal.classList.remove("is-open");
-      guideHideTimer = setTimeout(() => {
-        if (!modal.classList.contains("is-open")) {
-          modal.classList.add("hidden");
-        }
-      }, guideHideDuration);
-      syncPageScrollLock();
-    }
   }
 
   function shouldEnableUpdateNotice() {
@@ -235,81 +158,14 @@ const navToolsLabel = '工具栏';
     return path === "/" || path === "/zh-cn";
   }
 
-  function setUpdateNoticeVisible(visible) {
-    const modal = document.getElementById("blog-update-modal");
-    if (!modal) return;
-
-    if (updateHideTimer) {
-      clearTimeout(updateHideTimer);
-      updateHideTimer = null;
-    }
-
-    if (visible) {
-      modal.classList.remove("hidden");
-      requestAnimationFrame(() => {
-        modal.classList.add("is-open");
-        syncPageScrollLock();
-      });
-      return;
-    }
-
-    modal.classList.remove("is-open");
-    updateHideTimer = setTimeout(() => {
-      if (!modal.classList.contains("is-open")) {
-        modal.classList.add("hidden");
-      }
-    }, guideHideDuration);
-    syncPageScrollLock();
-  }
-
-  function initBlogUpdateNotice() {
-    const modal = document.getElementById("blog-update-modal");
-    const closeBtn = document.getElementById("blog-update-close-btn");
-    const ignoreBtn = document.getElementById("blog-update-ignore-btn");
-    const jumpBtn = document.getElementById("blog-update-jump-btn");
-    const mask = document.getElementById("blog-update-mask");
-    if (!modal || !closeBtn || !ignoreBtn || !jumpBtn || !mask || !updateNotice) return;
-
-    if (!shouldEnableUpdateNotice()) {
-      modal.classList.add("hidden");
-      syncPageScrollLock();
-      return;
-    }
-
-    const seenVersion = safeStorageGet(blogUpdateSeenVersionKey) || "";
-    const shouldOpen = seenVersion !== updateNotice.version;
-    setUpdateNoticeVisible(shouldOpen);
-
-    const markSeen = () => {
-      safeStorageSet(blogUpdateSeenVersionKey, updateNotice.version);
-    };
-
-    const closeNotice = () => {
-      markSeen();
-      setUpdateNoticeVisible(false);
-    };
-
-    if (!closeBtn.dataset.bound) {
-      closeBtn.addEventListener("click", closeNotice);
-      closeBtn.dataset.bound = "1";
-    }
-
-    if (!ignoreBtn.dataset.bound) {
-      ignoreBtn.addEventListener("click", closeNotice);
-      ignoreBtn.dataset.bound = "1";
-    }
-
-    if (!mask.dataset.bound) {
-      mask.addEventListener("click", closeNotice);
-      mask.dataset.bound = "1";
-    }
-
-    if (!jumpBtn.dataset.bound) {
-      jumpBtn.addEventListener("click", () => {
-        markSeen();
-      });
-      jumpBtn.dataset.bound = "1";
-    }
+  function getGuideController(modal) {
+    const api = window.__blogModalApi;
+    if (!api) return null;
+    return api.createModalController(modal, {
+      hiddenClass: "hidden",
+      scrollLockKey: "guide",
+      initialFocus: () => document.getElementById("blog-guide-close-btn"),
+    });
   }
 
   function initBlogGuide() {
@@ -317,59 +173,68 @@ const navToolsLabel = '工具栏';
     const openBtn = document.getElementById("blog-guide-open-btn");
     const closeBtn = document.getElementById("blog-guide-close-btn");
     const mask = document.getElementById("blog-guide-mask");
-    if (!modal || !openBtn || !closeBtn || !mask) return;
+    if (!(modal instanceof HTMLElement) || !(openBtn instanceof HTMLElement) || !(closeBtn instanceof HTMLElement) || !mask) return;
 
     if (!shouldEnableGuide()) {
       modal.classList.add("hidden");
       openBtn.classList.add("hidden");
-      setPageScrollLocked(false);
+      window.__blogModalApi?.setBodyScrollLocked("guide", false);
       return;
     }
 
     openBtn.classList.add("inline-flex");
     openBtn.classList.remove("hidden");
-    setGuideVisible(false);
+    openBtn.setAttribute("aria-haspopup", "dialog");
 
-    const seen = safeStorageGet(blogGuideSeenKey) === "1";
-    setGuideVisible(!seen);
+    const controller = getGuideController(modal);
+    if (!controller) return;
 
     if (!openBtn.dataset.bound) {
-      openBtn.addEventListener("click", () => setGuideVisible(true));
+      openBtn.addEventListener("click", () => controller.open(openBtn));
       openBtn.dataset.bound = "1";
     }
-
-    const closeGuide = () => {
-      safeStorageSet(blogGuideSeenKey, "1");
-      setGuideVisible(false);
-    };
-
+    if (!modal.dataset.openBound) {
+      modal.addEventListener("blog-guide:open", (event) => controller.open(event.detail));
+      modal.dataset.openBound = "1";
+    }
     if (!closeBtn.dataset.bound) {
-      closeBtn.addEventListener("click", closeGuide);
+      closeBtn.addEventListener("click", () => controller.close());
       closeBtn.dataset.bound = "1";
     }
-
     if (!mask.dataset.bound) {
-      mask.addEventListener("click", closeGuide);
+      mask.addEventListener("click", () => controller.close());
       mask.dataset.bound = "1";
     }
+    // 指南只由读者触发，不再首次访问自动弹出；关闭后焦点由 controller 归还入口
+  }
 
-    // Esc 关闭 + 焦点圈住（弹窗打开时才生效）
-    const oldGuideKeydownHandler = window.__blogGuideKeydownHandler;
-    if (oldGuideKeydownHandler) {
-      document.removeEventListener("keydown", oldGuideKeydownHandler);
+  function initBlogUpdateNotice() {
+    const notice = document.getElementById("blog-update-notice");
+    const closeBtn = document.getElementById("blog-update-notice-close");
+    if (!(notice instanceof HTMLElement) || !updateNotice) return;
+
+    if (!shouldEnableUpdateNotice()) {
+      notice.hidden = true;
+      return;
     }
-    const handleGuideKeydown = (event) => {
-      if (!modal.classList.contains("is-open")) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeGuide();
-        openBtn.focus();
-        return;
-      }
-      window.__blogTrapFocus?.(modal, event);
-    };
-    document.addEventListener("keydown", handleGuideKeydown);
-    window.__blogGuideKeydownHandler = handleGuideKeydown;
+
+    const seenVersion = safeStorageGet(blogUpdateSeenVersionKey) || "";
+    notice.hidden = seenVersion === updateNotice.version;
+
+    const markSeen = () => safeStorageSet(blogUpdateSeenVersionKey, updateNotice.version);
+
+    if (closeBtn && !closeBtn.dataset.bound) {
+      closeBtn.addEventListener("click", () => {
+        markSeen();
+        notice.hidden = true;
+      });
+      closeBtn.dataset.bound = "1";
+    }
+    const jump = notice.querySelector("a[href]");
+    if (jump instanceof HTMLElement && !jump.dataset.bound) {
+      jump.addEventListener("click", markSeen);
+      jump.dataset.bound = "1";
+    }
   }
 
   const safeInitGuide = () => {
@@ -388,12 +253,15 @@ const navToolsLabel = '工具栏';
     }
   };
 
-  safeInitGuide();
-  safeInitUpdateNotice();
-  document.addEventListener("astro:page-load", safeInitGuide);
-  document.addEventListener("astro:page-load", safeInitUpdateNotice);
-  document.addEventListener("astro:after-swap", safeInitGuide);
-  document.addEventListener("astro:after-swap", safeInitUpdateNotice);
+  const initAll = () => {
+    safeInitGuide();
+    safeInitUpdateNotice();
+  };
+  // 模块脚本（提供 __blogModalApi）是 deferred，DOMContentLoaded 时才可用
+  document.addEventListener("DOMContentLoaded", initAll);
+  document.addEventListener("astro:page-load", initAll);
+  document.addEventListener("astro:after-swap", initAll);
+  if (document.readyState !== "loading") initAll();
 </script>
 
 <script>
@@ -402,12 +270,10 @@ const navToolsLabel = '工具栏';
   function initGlobalBackTop() {
     if (document.querySelector('.post-right-sidebar')) return;
 
-    var btn = document.getElementById('backtop-global');
-    if (btn) btn.style.display = 'flex';
-
     initBackToTop(
       document.getElementById('backtop-global'),
-      document.getElementById('progress-circle-global')
+      document.getElementById('progress-circle-global'),
+      { shownDisplay: 'flex' }
     );
   }
 
@@ -444,24 +310,59 @@ const navToolsLabel = '工具栏';
   transform: translateY(0) scale(1);
 }
 
-#blog-update-modal #blog-update-mask {
-  opacity: 0;
-  transition: opacity 220ms ease;
+/* 更新提示是页内轻量提示，不锁滚动、不抢焦点 */
+.blog-update-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 auto 1rem;
+  padding: 0.45rem 0.8rem;
+  max-width: min(92vw, 720px);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-card) 92%, transparent);
+  color: var(--text-color);
+  font-size: 0.84rem;
+  box-shadow: 0 2px 12px var(--shadow-color);
 }
 
-#blog-update-modal .blog-update-panel {
-  opacity: 0;
-  transform: translateY(16px) scale(0.97);
-  transition: opacity 260ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.blog-update-notice[hidden] {
+  display: none;
 }
 
-#blog-update-modal.is-open #blog-update-mask {
-  opacity: 1;
+.blog-update-notice__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--link-color);
+  flex: none;
 }
 
-#blog-update-modal.is-open .blog-update-panel {
-  opacity: 1;
-  transform: translateY(0) scale(1);
+.blog-update-notice__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.blog-update-notice__text a {
+  color: var(--link-color);
+  text-underline-offset: 3px;
+}
+
+.blog-update-notice__close {
+  border: 0;
+  background: transparent;
+  color: var(--cover-subtitle-color);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.15rem 0.3rem;
+  border-radius: 0.4rem;
+}
+
+.blog-update-notice__close:hover,
+.blog-update-notice__close:focus-visible {
+  color: var(--text-color);
+  background: var(--hover-bg-color);
 }
 
 .mobile-bottom-nav {
@@ -509,7 +410,7 @@ const navToolsLabel = '工具栏';
   text-decoration: none;
   color: var(--text-color);
   opacity: 0.5;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 120ms ease, transform 120ms ease, background-color 120ms ease;
   -webkit-tap-highlight-color: transparent;
   border-radius: 0.5rem;
   flex-shrink: 0;
@@ -522,7 +423,8 @@ const navToolsLabel = '工具栏';
 }
 
 .mobile-bottom-nav__link:active {
-  transform: scale(0.92);
+  transform: scale(0.98);
+  transition-duration: 80ms;
 }
 
 .mobile-bottom-nav__icon {

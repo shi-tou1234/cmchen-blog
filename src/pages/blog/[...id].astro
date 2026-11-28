@@ -169,7 +169,7 @@ const ogImageSrc = resolvedCover.source === 'user' ? resolveAssetUrl(userImage) 
                     />
                 )
             }
-            <Comments mapping="pathname" title={entry.data.title} />
+            <Comments />
         </div>
 
         <aside class="post-right-sidebar" aria-label={t('toc')}>
@@ -202,6 +202,40 @@ const ogImageSrc = resolvedCover.source === 'user' ? resolveAssetUrl(userImage) 
     </div>
 </MainPageLayout>
 
+<script>
+    import { copyText } from '@utils/copy';
+
+    function initPostShareButton() {
+        const button = document.getElementById('post-share-button');
+        if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+        const label = button.querySelector('#post-share-label');
+        if (!label) return;
+
+        button.dataset.bound = 'true';
+        const original = label.textContent;
+        let resetTimer: number | undefined;
+        let copying = false;
+        button.addEventListener('click', async () => {
+            if (copying) return;
+            copying = true;
+            const copied = await copyText(window.location.href, button);
+            copying = false;
+            if (!button.isConnected) return;
+
+            window.clearTimeout(resetTimer);
+            label.textContent = copied ? '已复制' : '复制失败';
+            button.classList.toggle('is-copied', copied);
+            resetTimer = window.setTimeout(() => {
+                label.textContent = original;
+                button.classList.remove('is-copied');
+            }, 1600);
+        });
+    }
+
+    initPostShareButton();
+    document.addEventListener('astro:page-load', initPostShareButton);
+</script>
+
 <script define:vars={{ backFallbackUrl }}>
     function initPostBackButton() {
         const backButton = document.getElementById('post-back-button');
@@ -228,44 +262,6 @@ const ogImageSrc = resolvedCover.source === 'user' ? resolveAssetUrl(userImage) 
             const comments = document.getElementById('comments');
             if (!(comments instanceof HTMLElement)) return;
             comments.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-    }
-
-    function initPostShareButton() {
-        const shareButton = document.getElementById('post-share-button');
-        if (!(shareButton instanceof HTMLButtonElement)) return;
-        if (shareButton.dataset.bound === 'true') return;
-
-        shareButton.dataset.bound = 'true';
-        shareButton.addEventListener('click', async () => {
-            const url = window.location.href;
-            let copied = false;
-
-            if (navigator.clipboard && window.isSecureContext) {
-                try { await navigator.clipboard.writeText(url); copied = true; } catch (_e) { /* fallback */ }
-            }
-
-            if (!copied) {
-                const textarea = document.createElement('textarea');
-                textarea.value = url;
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.select();
-                try { copied = document.execCommand('copy'); } catch (_e) { /* ignore */ }
-                textarea.remove();
-            }
-
-            const label = document.getElementById('post-share-label');
-            if (label) {
-                const original = label.textContent;
-                label.textContent = copied ? '已复制' : '复制失败';
-                shareButton.classList.toggle('is-copied', copied);
-                setTimeout(() => {
-                    label.textContent = original;
-                    shareButton.classList.remove('is-copied');
-                }, 1600);
-            }
         });
     }
 
@@ -342,8 +338,6 @@ const ogImageSrc = resolvedCover.source === 'user' ? resolveAssetUrl(userImage) 
     document.addEventListener('astro:after-swap', initPostBackButton);
     document.addEventListener('astro:page-load', initPostCommentButton);
     document.addEventListener('astro:after-swap', initPostCommentButton);
-    document.addEventListener('astro:page-load', initPostShareButton);
-    document.addEventListener('astro:after-swap', initPostShareButton);
     document.addEventListener('astro:page-load', initPostReadingFullscreen);
     document.addEventListener('astro:after-swap', initPostReadingFullscreen);
 </script>

@@ -51,7 +51,10 @@ const {
       </div>
 
       <div class="map-stage" data-role="map"></div>
-      <div class="map-error" data-role="map-error" hidden>地图数据加载失败，请检查网络后刷新</div>
+      <div class="map-error" data-role="map-error" hidden>
+        <span data-map-error-text>地图数据加载失败，页面其它内容不受影响。</span>
+        <button type="button" data-map-retry class="underline">重试加载</button>
+      </div>
       <div class="loading" data-role="loading">正在加载地图数据...</div>
 
       <div class="legend">
@@ -748,13 +751,19 @@ const {
 
       function setMapError(message = "") {
         if (!(mapErrorEl instanceof HTMLElement)) return;
+        const textEl = mapErrorEl.querySelector('[data-map-error-text]');
         if (!message) {
           mapErrorEl.hidden = true;
-          mapErrorEl.textContent = "";
           return;
         }
-        mapErrorEl.textContent = message;
+        if (textEl) textEl.textContent = message;
         mapErrorEl.hidden = false;
+      }
+
+      const mapRetryBtn = mapErrorEl?.querySelector('[data-map-retry]');
+      if (mapRetryBtn instanceof HTMLButtonElement && !mapRetryBtn.dataset.bound) {
+        mapRetryBtn.addEventListener('click', () => void renderChinaView());
+        mapRetryBtn.dataset.bound = '1';
       }
 
       function getStorageInput() {

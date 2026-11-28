@@ -65,7 +65,6 @@ import { Icon } from "astro-icon/components";
       _fontSizeAbortController = null;
     }
 
-    var htmlRoot = document.documentElement;
     var fontSizeToggle = document.getElementById('fontSizeToggle');
     var fontSizeMenu = document.getElementById('font-size-menu');
     var fontSizeSlider = document.getElementById('font-size-slider');
@@ -82,8 +81,50 @@ import { Icon } from "astro-icon/components";
     fontSizeSlider.value = String(currentSize);
     if (fontSizeValue) fontSizeValue.textContent = currentSize + '%';
 
+    var pendingSize = currentSize;
+    var sizeFrame = 0;
+
+    function getReadingAnchor() {
+      var header = document.getElementById('main-header');
+      var lineY = (header ? header.getBoundingClientRect().height : 0) + 24;
+      var candidates = document.querySelectorAll('.markdown-content p, .markdown-content h2, .markdown-content h3, .markdown-content li');
+      var best = null;
+      var bestDistance = Infinity;
+      candidates.forEach(function(el) {
+        var rect = el.getBoundingClientRect();
+        if (rect.bottom < lineY) return;
+        var distance = Math.abs(rect.top - lineY);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = el;
+        }
+      });
+      return best;
+    }
+
+    // 拖动时按帧合并版式写入，并用当前阅读锚点抵消字号变化造成的位移
+    function scheduleFontSize(value) {
+      pendingSize = value;
+      if (fontSizeValue) fontSizeValue.textContent = value + '%';
+      if (sizeFrame) return;
+      sizeFrame = requestAnimationFrame(function() {
+        sizeFrame = 0;
+        var anchor = getReadingAnchor();
+        var before = anchor ? anchor.getBoundingClientRect().top : 0;
+        applyFontSize(pendingSize);
+        if (anchor) {
+          var after = anchor.getBoundingClientRect().top;
+          if (Math.abs(after - before) > 0.5) window.scrollBy(0, after - before);
+        }
+      });
+    }
+
     function setFontSize(value) {
-      htmlRoot.style.setProperty('--font-size-scale', (value / 100).toFixed(2));
+      if (sizeFrame) {
+        cancelAnimationFrame(sizeFrame);
+        sizeFrame = 0;
+      }
+      applyFontSize(value);
       try {
         localStorage.setItem(FONT_SIZE_KEY, String(value));
       } catch (_error) {
@@ -115,7 +156,7 @@ import { Icon } from "astro-icon/components";
     }, { signal: signal });
 
     fontSizeSlider.addEventListener('input', function() {
-      applyFontSize(parseInt(fontSizeSlider.value, 10));
+      scheduleFontSize(parseInt(fontSizeSlider.value, 10));
     }, { signal: signal });
 
     fontSizeSlider.addEventListener('change', function() {

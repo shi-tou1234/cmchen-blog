@@ -158,8 +158,8 @@ const pageUrl = getRelativeLocaleUrl(currentLang, '/blog/' + url);
   import { onPageScoped } from '@utils/page-lifecycle';
 
   onPageScoped((cleanup) => {
-    document.querySelectorAll<HTMLImageElement>('.post-card__image').forEach((image) => {
-      const card = image.closest<HTMLElement>('.post-card');
+    (document.querySelectorAll('.post-card__image') as NodeListOf<HTMLImageElement>).forEach((image) => {
+      const card = image.closest('.post-card') as HTMLElement | null;
       if (!card) return;
       const syncImage = () => {
         card.classList.toggle('post-card--image-error', image.complete && image.naturalWidth === 0);

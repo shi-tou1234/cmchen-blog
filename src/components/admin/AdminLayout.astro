@@ -111,6 +111,8 @@ const tabs = [
       btn.addEventListener('click', () => {
         const tabId = btn.getAttribute('data-tab');
         if (!tabId) return;
+        // 离开编辑器页签前让后台立即落盘当前草稿
+        document.dispatchEvent(new Event('admin:tab-change'));
 
         tabBtns.forEach((b) => b.setAttribute('aria-selected', 'false'));
         btn.setAttribute('aria-selected', 'true');
