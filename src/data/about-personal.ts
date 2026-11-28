@@ -350,6 +350,12 @@ const aboutPersonal: AboutPersonal = {
       "content": [
         "网站记录精简为短句并改用杂志日期样式，文章卡片增加描边光晕悬停反馈"
       ]
+    },
+    {
+      "date": "2026.11.28",
+      "content": [
+        "后台草稿增加版本保护，预览多窗口隔离，桌面端在线切换失败自动回落"
+      ]
     }
   ],
   "musicTracks": [
