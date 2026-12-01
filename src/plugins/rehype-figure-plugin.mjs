@@ -1,16 +1,28 @@
 import { visit } from 'unist-util-visit';
 
 export function customFigurePlugin() {
-  return (tree) => {
+  return (tree, file) => {
+    const localImages = new Set(file.data.astro?.localImagePaths);
+    let firstImage = true;
+
     visit(tree, { type: 'element', tagName: 'img' }, (node, index, parent) => {
-      if (!node.properties) {
-        node.properties = {};
+      const properties = node.properties ??= {};
+      properties.loading ??= firstImage ? 'eager' : 'lazy';
+      properties.decoding ??= firstImage ? 'sync' : 'async';
+      firstImage = false;
+
+      const { src } = properties;
+      if (typeof src === 'string' && /\.(avif|jpe?g|png|webp)$/i.test(src) && localImages.has(decodeURI(src))) {
+        // Keep Astro's full-size src for the lightbox and use smaller variants in the article.
+        properties.layout ??= 'constrained';
+        properties.fit ??= 'none';
+        properties.sizes ??= properties.loading === 'lazy'
+          ? 'auto, (max-width: 900px) 100vw, 1120px'
+          : '(max-width: 900px) 100vw, 1120px';
       }
-      node.properties.loading = 'eager';
-      node.properties.decoding = 'sync';
 
       // 检查是否存在 title 属性
-      const title = node.properties?.title;
+      const { title } = properties;
       if (!title) return;
 
       // 创建 figcaption 节点
