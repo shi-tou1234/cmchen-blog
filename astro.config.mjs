@@ -18,6 +18,7 @@ import { remarkCombined } from './src/plugins/remark-combined.mjs';
 import { remarkTypst } from './src/plugins/remark-typst.mjs';
 import { remarkAutoMath } from './src/plugins/remark-auto-math.mjs';
 import { remarkNormalizeLinks } from './src/plugins/remark-normalize-links.mjs';
+import { rehypeKatexPaths } from './src/plugins/rehype-katex-paths.mjs';
 
 
 
@@ -55,6 +56,7 @@ export default defineConfig({
     ],
     rehypePlugins: [
       rehypeKatex,
+      rehypeKatexPaths,
       customFigurePlugin,
       [
         rehypeComponents,
