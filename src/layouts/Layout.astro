@@ -64,6 +64,7 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
     {description && <meta name="twitter:description" content={description} />}
     <meta name="twitter:image" content={ogImage} />
     <link rel="alternate" type="application/rss+xml" title={`RSS - ${siteConfig.title}`} href={baseUrl('/rss.xml')} />
+    <slot name="head" />
     <ClientRouter />
 </head>
 <body class="min-h-full bg-[var(--bg-color)]">
