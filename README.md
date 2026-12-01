@@ -122,7 +122,7 @@ pnpm run dist:electron    # 一键打包：桌面形态构建 + 精简 electron 
 
 - 每篇文章按 ID 的 sha256 生成唯一文件名（`public/covers/<hash>.webp`），106 篇互不重复。
 - 图库由三部分组成：人工筛过的 Unsplash 精选照片、`cn.bing.com` 每日壁纸（专业风光大片），以及从 Pexels CDN 里按亮度/色彩/熵/肤色等规则筛出的风景静物。明显不合格的图片编号记录在 `script/cover-rejects.json`，永久拉黑。
-- `pnpm run covers:curated`：重新拉取精选照片、替换黑名单图片，并生成 `spare-*.webp` 预留池（当前 40 张）。
+- `pnpm run covers:curated` 会重新拉取精选照片、替换黑名单图片，并将预留图保存到 `script/cover-spares/`。网站只发布分配给文章的封面。
 - `pnpm run covers:ensure`：扫描文章，新文章**优先从预留池取一张，完全不联网**；预留耗尽才回退到 Pexels CDN 自动下载并做质量筛选。已有封面直接复用，旧文章封面永不改变；删除文章时自动清理孤儿图片与记录。
 - 已接入 `dev`、`build`、`build:desktop` 与 CI。图片随仓库提交，正常构建零网络请求。
 - 图源许可：Unsplash / Pexels 允许免费商用；Bing 每日壁纸版权归原作者。追溯信息见 `public/covers/manifest.json`。
