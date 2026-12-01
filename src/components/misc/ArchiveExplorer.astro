@@ -266,20 +266,16 @@ const serializedCategoryCounts = JSON.stringify(
 </div>
 
 <script>
-  let archiveCleanup: (() => void) | null = null;
+  const archiveCleanups = new Map<HTMLElement, () => void>();
 
-  function cleanupArchiveExplorer() {
-    archiveCleanup?.();
-    archiveCleanup = null;
+  function cleanupArchiveExplorers() {
+    for (const cleanup of archiveCleanups.values()) cleanup();
+    archiveCleanups.clear();
   }
 
   function initArchiveExplorers() {
-    const roots = Array.from(document.querySelectorAll('.archive-explorer'));
-    // 同一页面的 astro:page-load 会再次触发；已绑定的节点不能先清监听再跳过
-    if (roots.length === 1 && roots[0] instanceof HTMLElement && roots[0].dataset.bound === 'true') return;
-    cleanupArchiveExplorer();
-    roots.forEach((root) => {
-      if (!(root instanceof HTMLElement) || root.dataset.bound === 'true') return;
+    document.querySelectorAll<HTMLElement>('.archive-explorer').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
       root.dataset.bound = 'true';
 
       const FLIP_DURATION = 600;
@@ -305,7 +301,7 @@ const serializedCategoryCounts = JSON.stringify(
         .split(',')
         .map((value) => value.trim().toLowerCase())
         .filter(Boolean);
-      const selectedCategories: Set<string> = new Set();
+      const selectedCategories = new Set<string>();
 
       const topLevelCategoriesList: string[] = (() => {
         try { return JSON.parse(root.dataset.topLevelCategories || '[]'); }
@@ -1285,13 +1281,16 @@ const serializedCategoryCounts = JSON.stringify(
       };
 
       window.addEventListener('popstate', handlePopState);
-      archiveCleanup = () => window.removeEventListener('popstate', handlePopState);
+      archiveCleanups.set(root, () => {
+        window.removeEventListener('popstate', handlePopState);
+        delete root.dataset.bound;
+      });
     });
   }
 
   initArchiveExplorers();
   document.addEventListener('astro:page-load', initArchiveExplorers);
-  document.addEventListener('astro:before-swap', cleanupArchiveExplorer);
+  document.addEventListener('astro:before-swap', cleanupArchiveExplorers);
 </script>
 
 <style is:global>

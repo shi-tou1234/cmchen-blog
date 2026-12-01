@@ -19,7 +19,8 @@
     "check": "astro check",
     "lint": "eslint src --ext .ts,.astro",
     "lint:fix": "eslint src --ext .ts,.astro --fix",
-    "format": "prettier --write \"src/**/*.{ts,astro,css,md}\""
+    "format": "prettier --write \"src/**/*.{ts,astro,css,md}\"",
+    "drift": "node script/theme-drift.mjs"
   },
   "dependencies": {
     "@chinese-fonts/lxgwwenkaibright": "^2.0.0",

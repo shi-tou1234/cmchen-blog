@@ -215,42 +215,61 @@ function readDraftStore(): DraftStore {
       drafts: parsed?.drafts && typeof parsed.drafts === "object" ? parsed.drafts : {},
       backups: parsed?.backups && typeof parsed.backups === "object" ? parsed.backups : {},
     };
-    // 旧版单键草稿迁进新仓库；解析失败时保留旧键原文，绝不静默销毁
+    const retainBackups = (scope: string, drafts: PostDraft[]) => {
+      const backups = store.backups[scope] ?? [];
+      const seen = new Set(backups.map((item) => JSON.stringify(item)));
+      for (const draft of drafts) {
+        const key = JSON.stringify(draft);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        backups.push(draft);
+      }
+      store.backups[scope] = backups;
+    };
+
+    const branch = (getBranch() || "main").trim();
     const legacyRaw = localStorage.getItem(LEGACY_POST_DRAFT_KEY);
     if (legacyRaw) {
       try {
-        const legacy = JSON.parse(legacyRaw);
-        const scope = `new:${((getBranch() || "main").trim())}:${legacy?.lang || "zh-cn"}`;
-        if (!store.drafts[scope]) store.drafts[scope] = legacy;
-        // 先落盘新仓库，再删旧键；否则首次读取作用域不匹配时旧草稿会凭空消失
+        const legacy = JSON.parse(legacyRaw) as PostDraft;
+        if (typeof legacy?.content !== "string") throw new Error("草稿格式无效");
+        const scope = `new:${branch}:${legacy.lang || "zh-cn"}`;
+        const current = store.drafts[scope];
+        if (!current) store.drafts[scope] = legacy;
+        else if (JSON.stringify(current) !== JSON.stringify(legacy)) retainBackups(scope, [legacy]);
+        // 持久化成功后才能清理旧键，避免迁移中断后失去草稿。
         localStorage.setItem(POST_DRAFT_STORE_KEY, JSON.stringify(store));
         localStorage.removeItem(LEGACY_POST_DRAFT_KEY);
-      } catch { /* 坏草稿留着，不覆盖 */ }
+      } catch { /* 旧稿无效或存储失败时保留原键 */ }
     }
 
-    // 更早的按作用域草稿没有分支前缀，迁移到当前分支，避免升级后找不到旧稿
-    const branchKey = ((getBranch() || "main").trim());
-    let migrated = false;
-    const migrateKey = (oldKey: string, nextKey: string, bucket: Record<string, unknown>) => {
-      if (!Object.prototype.hasOwnProperty.call(bucket, oldKey)) return;
-      if (!Object.prototype.hasOwnProperty.call(bucket, nextKey)) bucket[nextKey] = bucket[oldKey];
-      delete bucket[oldKey];
-      migrated = true;
+    const nextScope = (scope: string) => {
+      if (/^new:(zh-cn|en)$/.test(scope)) return `new:${branch}:${scope.slice(4)}`;
+      if (scope.startsWith("post:src/content/blog/")) return `post:${branch}:${scope.slice(5)}`;
+      return null;
     };
-    Object.keys(store.drafts).forEach((scope) => {
-      if (scope.startsWith("post:src/content/blog/")) {
-        migrateKey(scope, `post:${branchKey}:${scope.slice("post:".length)}`, store.drafts);
-      } else if (/^new:(zh-cn|en)$/.test(scope)) {
-        migrateKey(scope, `new:${branchKey}:${scope.slice("new:".length)}`, store.drafts);
-      }
-    });
-    Object.keys(store.backups).forEach((scope) => {
-      if (scope.startsWith("post:src/content/blog/")) {
-        migrateKey(scope, `post:${branchKey}:${scope.slice("post:".length)}`, store.backups);
-      } else if (/^new:(zh-cn|en)$/.test(scope)) {
-        migrateKey(scope, `new:${branchKey}:${scope.slice("new:".length)}`, store.backups);
-      }
-    });
+    let migrated = false;
+    for (const [scope, draft] of Object.entries(store.drafts)) {
+      const target = nextScope(scope);
+      if (!target) continue;
+      const current = store.drafts[target];
+      if (!current) store.drafts[target] = draft;
+      else if (JSON.stringify(current) !== JSON.stringify(draft)) retainBackups(target, [draft]);
+      delete store.drafts[scope];
+      migrated = true;
+    }
+    for (const [scope, backups] of Object.entries(store.backups)) {
+      const target = nextScope(scope);
+      if (!target) continue;
+      retainBackups(target, backups);
+      delete store.backups[scope];
+      migrated = true;
+    }
+    const activeTarget = nextScope(store.activeScope);
+    if (activeTarget) {
+      store.activeScope = activeTarget;
+      migrated = true;
+    }
     if (migrated) localStorage.setItem(POST_DRAFT_STORE_KEY, JSON.stringify(store));
     return store;
   } catch {

@@ -40,7 +40,6 @@ type ServiceOptions = {
   securityPath: string;
   securityUrl: string;
   apiBaseUrl?: string;
-  fallbackSecurityConfig?: SecurityConfig;
 };
 
 // ====== Error Class ======
@@ -75,13 +74,20 @@ export class GitHubApiError extends Error {
 // PBKDF2 迭代次数：OWASP 2023 建议 PBKDF2-SHA256 至少 600,000 次
 const PBKDF2_ITERATIONS = 600000;
 
-// 加载失败时不回退到任何默认密码——直接禁用登录，防止默认密码被利用
-const NULL_SECURITY: SecurityConfig = {
-  algorithm: "PBKDF2-SHA256",
-  iterations: PBKDF2_ITERATIONS,
-  salt: "",
-  hash: "",
-};
+function readSecurityConfig(value: unknown): SecurityConfig {
+  if (!value || typeof value !== "object") throw new Error("安全配置格式无效");
+  const { algorithm, iterations, salt, hash } = value as Partial<SecurityConfig>;
+  if (algorithm !== "PBKDF2-SHA256" || typeof iterations !== "number" ||
+      !Number.isSafeInteger(iterations) || iterations <= 0 ||
+      typeof salt !== "string" || typeof hash !== "string" || Boolean(salt) !== Boolean(hash)) {
+    throw new Error("安全配置格式无效");
+  }
+  // 空盐和空哈希是初始化模板明确声明的状态。
+  if (salt && (atob(salt).length === 0 || atob(hash).length !== 32)) {
+    throw new Error("密码哈希格式无效");
+  }
+  return { algorithm, iterations, salt, hash };
+}
 
 // ====== Base64 & Crypto Helpers ======
 
@@ -360,9 +366,7 @@ export class AdminService {
   private readonly securityPath: string;
   private readonly securityUrl: string;
   private apiBase: string;
-  private readonly fallbackSecurity: SecurityConfig;
-  private security: SecurityConfig;
-  private securityOutdated = false;
+  private security: SecurityConfig | null = null;
 
   constructor(opts: ServiceOptions) {
     this.owner = opts.repoOwner;
@@ -373,9 +377,6 @@ export class AdminService {
       /\/+$/,
       "",
     );
-    this.fallbackSecurity =
-      opts.fallbackSecurityConfig || NULL_SECURITY;
-    this.security = this.fallbackSecurity;
   }
 
   /** 动态切换 API 基础 URL（用于代理切换） */
@@ -484,23 +485,23 @@ export class AdminService {
 
   async loadSecurityConfig(): Promise<void> {
     try {
-      const response = await fetch(`${this.securityUrl}?t=${Date.now()}`);
-      if (!response.ok) throw new Error("fetch failed");
-      const json = await response.json();
-      if (!json?.salt || !json?.hash || !json?.iterations)
-        throw new Error("invalid config");
-      this.security = json;
-      // 旧配置迭代次数偏低（如 180k < 600k），提示用户改密升级
-      this.securityOutdated = Number(json.iterations) < PBKDF2_ITERATIONS;
-    } catch (err) {
-      console.warn("[admin] 安全配置加载失败，登录已禁用（不会回退到任何默认密码）：", err);
-      this.security = this.fallbackSecurity;
+      const response = await fetch(this.securityUrl, { cache: "no-store" });
+      if (!response.ok) throw new Error("无法读取安全配置");
+      this.security = readSecurityConfig(await response.json());
+    } catch (error) {
+      this.security = null;
+      console.warn("[admin] 无法加载安全配置：", error);
     }
+  }
+
+  getSecurityState(): "configured" | "unconfigured" | "unavailable" {
+    if (!this.security) return "unavailable";
+    return this.security.hash ? "configured" : "unconfigured";
   }
 
   async verifyPassword(password: string): Promise<boolean> {
     // 安全配置未加载（salt/hash 为空）时直接拒绝登录，不回退到默认密码
-    if (!this.security.salt || !this.security.hash) {
+    if (!this.security?.salt || !this.security.hash) {
       console.warn("[admin] 安全配置未加载，登录已禁用");
       return false;
     }
@@ -514,20 +515,31 @@ export class AdminService {
 
   /** 供会话凭据派生使用（SEC-2）：返回当前盐与迭代次数 */
   getSecurityParams(): { salt: string; iterations: number } | null {
-    if (!this.security.salt || !this.security.hash) return null;
+    if (!this.security?.salt || !this.security.hash) return null;
     return { salt: this.security.salt, iterations: this.security.iterations };
   }
 
   /** 当前哈希迭代次数低于推荐值（旧配置），应提示用户改一次密码完成升级 */
   isSecurityOutdated(): boolean {
-    return this.securityOutdated;
+    return Boolean(this.security?.hash && this.security.iterations < PBKDF2_ITERATIONS);
   }
 
   async changePassword(input: ChangePasswordInput): Promise<SecurityConfig> {
-    const oldPassed = await this.verifyPassword(input.oldPassword);
-    if (!oldPassed) throw new Error("当前密码不正确");
-    if (input.newPassword.trim().length < 6)
-      throw new Error("新密码至少 6 位");
+    const state = this.getSecurityState();
+    if (state === "unavailable") throw new Error("无法读取安全配置，请刷新后重试");
+    if (input.newPassword.trim().length < 6) throw new Error("新密码至少 6 位");
+
+    // 修改前读取目标分支的当前版本，GitHub 用该 SHA 拒绝并发覆盖。
+    const remote = await this.getFileMeta(this.securityPath, input.token, input.branch, false);
+    if (!remote?.sha) throw new Error("目标分支缺少安全配置");
+    const current = readSecurityConfig(JSON.parse(decodeFileContent(remote.content)));
+    if (state === "unconfigured" && current.hash) {
+      throw new Error("远端已配置密码，请等待部署并刷新后登录");
+    }
+    if (state === "configured" &&
+        (!current.hash || await hashPassword(input.oldPassword, current.salt, current.iterations) !== current.hash)) {
+      throw new Error("当前密码不正确");
+    }
 
     const saltBytes = new Uint8Array(16);
     crypto.getRandomValues(saltBytes);
@@ -539,13 +551,15 @@ export class AdminService {
       hash: await hashPassword(input.newPassword.trim(), salt, PBKDF2_ITERATIONS),
     };
 
-    await this.upsertFile(
-      this.securityPath,
-      `${JSON.stringify(nextSecurity, null, 2)}\n`,
-      "admin: update password hash",
-      input.token,
-      input.branch,
-    );
+    await this.githubRequest(this.contentsApiPath(this.securityPath), input.token, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: "admin: update password hash",
+        content: utf8ToBase64(JSON.stringify(nextSecurity, null, 2) + "\n"),
+        branch: input.branch,
+        sha: remote.sha,
+      }),
+    });
 
     this.security = nextSecurity;
     return nextSecurity;

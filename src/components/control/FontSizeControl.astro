@@ -41,16 +41,16 @@ import { Icon } from "astro-icon/components";
 (function() {
   const FONT_SIZE_KEY = 'blog-font-size';
   const DEFAULT_SIZE = 100;
-  var _fontSizeAbortController = null;
+  let _fontSizeAbortController = null;
 
   function getFontSize() {
-    var saved = null;
+    let saved = null;
     try {
       saved = localStorage.getItem(FONT_SIZE_KEY);
     } catch (_error) {
       saved = null;
     }
-    var value = parseInt(saved, 10);
+    const value = parseInt(saved, 10);
     if (isNaN(value) || value < 80 || value > 150) return DEFAULT_SIZE;
     return value;
   }
@@ -65,35 +65,35 @@ import { Icon } from "astro-icon/components";
       _fontSizeAbortController = null;
     }
 
-    var fontSizeToggle = document.getElementById('fontSizeToggle');
-    var fontSizeMenu = document.getElementById('font-size-menu');
-    var fontSizeSlider = document.getElementById('font-size-slider');
-    var fontSizeValue = document.getElementById('font-size-value');
-    var fontSizeReset = document.getElementById('font-size-reset');
+    const fontSizeToggle = document.getElementById('fontSizeToggle');
+    const fontSizeMenu = document.getElementById('font-size-menu');
+    const fontSizeSlider = document.getElementById('font-size-slider');
+    const fontSizeValue = document.getElementById('font-size-value');
+    const fontSizeReset = document.getElementById('font-size-reset');
 
     if (!fontSizeToggle || !fontSizeMenu || !fontSizeSlider) return;
 
     _fontSizeAbortController = new AbortController();
-    var signal = _fontSizeAbortController.signal;
+    const signal = _fontSizeAbortController.signal;
 
-    var currentSize = getFontSize();
+    const currentSize = getFontSize();
     applyFontSize(currentSize);
     fontSizeSlider.value = String(currentSize);
     if (fontSizeValue) fontSizeValue.textContent = currentSize + '%';
 
-    var pendingSize = currentSize;
-    var sizeFrame = 0;
+    let pendingSize = currentSize;
+    let sizeFrame = 0;
 
     function getReadingAnchor() {
-      var header = document.getElementById('main-header');
-      var lineY = (header ? header.getBoundingClientRect().height : 0) + 24;
-      var candidates = document.querySelectorAll('.markdown-content p, .markdown-content h2, .markdown-content h3, .markdown-content li');
-      var best = null;
-      var bestDistance = Infinity;
+      const header = document.getElementById('main-header');
+      const lineY = (header ? header.getBoundingClientRect().height : 0) + 24;
+      const candidates = document.querySelectorAll('.markdown-content p, .markdown-content h2, .markdown-content h3, .markdown-content li');
+      let best = null;
+      let bestDistance = Infinity;
       candidates.forEach(function(el) {
-        var rect = el.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
         if (rect.bottom < lineY) return;
-        var distance = Math.abs(rect.top - lineY);
+        const distance = Math.abs(rect.top - lineY);
         if (distance < bestDistance) {
           bestDistance = distance;
           best = el;
@@ -109,11 +109,11 @@ import { Icon } from "astro-icon/components";
       if (sizeFrame) return;
       sizeFrame = requestAnimationFrame(function() {
         sizeFrame = 0;
-        var anchor = getReadingAnchor();
-        var before = anchor ? anchor.getBoundingClientRect().top : 0;
+        const anchor = getReadingAnchor();
+        const before = anchor ? anchor.getBoundingClientRect().top : 0;
         applyFontSize(pendingSize);
         if (anchor) {
-          var after = anchor.getBoundingClientRect().top;
+          const after = anchor.getBoundingClientRect().top;
           if (Math.abs(after - before) > 0.5) window.scrollBy(0, after - before);
         }
       });
@@ -140,7 +140,7 @@ import { Icon } from "astro-icon/components";
 
     function openMenu() {
       fontSizeMenu.classList.remove('hidden');
-      var current = getFontSize();
+      const current = getFontSize();
       applyFontSize(current);
       fontSizeSlider.value = String(current);
       if (fontSizeValue) fontSizeValue.textContent = current + '%';

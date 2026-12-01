@@ -1,10 +1,10 @@
-import siteInfo from "@/data/site-info"
 import type {
     SiteConfig,
     ProfileConfig,
     LicenseConfig,
     ExternalUrlsConfig
 } from "./types/config"
+import siteInfo from "./data/site-info"
 
 export const siteConfig: SiteConfig = {
     title: siteInfo.title,
