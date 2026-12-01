@@ -277,6 +277,7 @@ const ogImageSrc = resolvedCover.source === 'user' ? resolveAssetUrl(resolvedCov
         commentButton.addEventListener('click', () => {
             const comments = document.getElementById('comments');
             if (!(comments instanceof HTMLElement)) return;
+            comments.dispatchEvent(new Event('giscus:request'));
             comments.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     }
