@@ -1,8 +1,7 @@
 import { visit } from 'unist-util-visit';
 
 export function customFigurePlugin() {
-  return (tree, file) => {
-    const localImages = new Set(file.data.astro?.localImagePaths);
+  return (tree) => {
     let firstImage = true;
 
     visit(tree, { type: 'element', tagName: 'img' }, (node, index, parent) => {
@@ -10,16 +9,6 @@ export function customFigurePlugin() {
       properties.loading ??= firstImage ? 'eager' : 'lazy';
       properties.decoding ??= firstImage ? 'sync' : 'async';
       firstImage = false;
-
-      const { src } = properties;
-      if (typeof src === 'string' && /\.(avif|jpe?g|png|webp)$/i.test(src) && localImages.has(decodeURI(src))) {
-        // Keep Astro's full-size src for the lightbox and use smaller variants in the article.
-        properties.layout ??= 'constrained';
-        properties.fit ??= 'none';
-        properties.sizes ??= properties.loading === 'lazy'
-          ? 'auto, (max-width: 900px) 100vw, 1120px'
-          : '(max-width: 900px) 100vw, 1120px';
-      }
 
       // 检查是否存在 title 属性
       const { title } = properties;

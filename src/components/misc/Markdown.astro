@@ -256,8 +256,7 @@ const className = Astro.props.class
     lightboxState.activeImage = img;
     lightboxState.currentIndex = lightboxState.currentImages.indexOf(img);
 
-    const fullSizeSrc = img.dataset.astroImage === 'constrained' ? img.src : img.currentSrc;
-    preview.src = fullSizeSrc || img.src;
+    preview.src = img.currentSrc || img.src;
     preview.alt = img.getAttribute('alt') || '';
     if (caption) {
       caption.textContent = getImageCaption(img);

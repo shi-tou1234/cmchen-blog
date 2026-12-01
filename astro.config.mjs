@@ -27,7 +27,6 @@ export default defineConfig({
   site: 'https://shi-tou1234.github.io',
   base: '/cmchen-blog/',
   image: {
-    breakpoints: [480, 960, 1600],
     service: {
       entrypoint: 'astro/assets/services/sharp'
     }
