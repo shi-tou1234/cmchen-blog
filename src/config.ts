@@ -10,7 +10,7 @@ export const siteConfig: SiteConfig = {
     title: siteInfo.title,
     subTitle: "记录技术与生活",
 
-    favicon: "/favicon/favicon.ico", // Path of the favicon, relative to the /public directory
+    favicon: "/favicon/mint-code.ico", // Path of the favicon, relative to the /public directory
 
     pageSize: 6, // Number of posts per page
     blogNavi: {

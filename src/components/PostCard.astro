@@ -81,10 +81,6 @@ const pageUrl = getRelativeLocaleUrl(currentLang, '/blog/' + url);
 >
   <a href={pageUrl} aria-label={cardLabel} class="post-card__stretched-link"></a>
 
-  <div class:list={['post-card__cover', { 'post-card__cover--placeholder': !hasImage }]}>
-    {hasImage && <ImageModule src={coverSrc} alt={title} class="post-card__image" />}
-  </div>
-
   {
     !image &&
       externalImage &&
@@ -106,51 +102,57 @@ const pageUrl = getRelativeLocaleUrl(currentLang, '/blog/' + url);
       ))
   }
 
-  <div class="post-card__body">
-    {
-      (pinned || categories.length > 0) && (
-        <div class="post-card__tags">
-          {pinned && (
-            <span class="post-card__pinned-badge">
-              <svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-4 2-3 5-5-5 5-3 2-4ZM3 21l7-7" /></svg>
-              置顶
-            </span>
-          )}
-          {primaryCategory && (
-            <span class="post-card__tag">
-              <svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={categoryIcon} /></svg>
-              {primaryCategory}
-            </span>
-          )}
-        </div>
-      )
-    }
+  <div class="post-card__surface">
+    <div class:list={['post-card__cover', { 'post-card__cover--placeholder': !hasImage }]}>
+      {hasImage && <ImageModule src={coverSrc} alt={title} class="post-card__image" />}
+    </div>
 
-    <h2 class="post-card__title">
-      {title}
-      {fallback && <span class="post-card__lang">zh-cn</span>}
-    </h2>
-    <p class="post-card__summary">{previewText}</p>
-    {topicCategories.length > 0 && (
-      <div class="post-card__topics">
-        {topicCategories.map((category) => <span class="post-card__topic">{category}</span>)}
-      </div>
-    )}
-    <div class="post-card__bottom">
-    <div class="post-card__meta">
-      <span><svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5z M8 3v4m8-4v4M5 10h14" /></svg>{formatFullDate(pubDate, currentLang)}</span>
+    <div class="post-card__body">
       {
-        updatedDate && updatedDate.valueOf() > pubDate.valueOf() && (
-          <>
-            <span class="post-card__meta-sep">•</span>
-            <span class="post-card__updated">{`最后更新于 ${formatFullDate(updatedDate, currentLang)}`}</span>
-          </>
+        (pinned || categories.length > 0) && (
+          <div class="post-card__tags">
+            {pinned && (
+              <span class="post-card__pinned-badge">
+                <svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-4 2-3 5-5-5 5-3 2-4ZM3 21l7-7" /></svg>
+                置顶
+              </span>
+            )}
+            {primaryCategory && (
+              <span class="post-card__tag">
+                <svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={categoryIcon} /></svg>
+                {primaryCategory}
+              </span>
+            )}
+          </div>
         )
       }
-      <span class="post-card__meta-sep">•</span>
-      <span><svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>{readingLabel}</span>
-    </div>
-    <span class="post-card__direction" aria-hidden="true"><svg class="post-card__icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
+
+      <h2 class="post-card__title">
+        {title}
+        {fallback && <span class="post-card__lang">zh-cn</span>}
+      </h2>
+      <p class="post-card__summary">{previewText}</p>
+      {topicCategories.length > 0 && (
+        <div class="post-card__topics">
+          {topicCategories.map((category) => <span class="post-card__topic">{category}</span>)}
+        </div>
+      )}
+      <div class="post-card__bottom">
+        <div class="post-card__meta">
+          <span><svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5z M8 3v4m8-4v4M5 10h14" /></svg>{formatFullDate(pubDate, currentLang)}</span>
+          {
+            updatedDate && updatedDate.valueOf() > pubDate.valueOf() && (
+              <>
+                <span class="post-card__meta-sep">•</span>
+                <span class="post-card__updated">{`最后更新于 ${formatFullDate(updatedDate, currentLang)}`}</span>
+              </>
+            )
+          }
+          <span class="post-card__meta-sep">•</span>
+          <span><svg class="post-card__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>{readingLabel}</span>
+        </div>
+        <span class="post-card__direction" aria-hidden="true"><svg class="post-card__icon" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
+      </div>
     </div>
   </div>
 </article>
