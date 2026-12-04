@@ -33,7 +33,7 @@ import {
   POST_DRAFT_STORE_KEY,
 } from "./constants";
 import { createModalController, type ModalController } from "../modal";
-import { getRelativeLocaleUrl } from "@utils/url-utils";
+import { baseUrl } from "@utils/url-utils";
 
 // 旧版单键草稿的迁移源：读到后并入新的按作用域草稿仓库
 const LEGACY_POST_DRAFT_KEY = "cmchen_admin_post_draft";
@@ -383,27 +383,20 @@ function getAdminPageTheme() {
 }
 
 function pushContentToPreview() {
-  const iframe = (document.getElementById("post-preview-iframe") as HTMLIFrameElement | null) as HTMLIFrameElement | null;
-  let content = ((document.getElementById("post-content") as HTMLTextAreaElement | null) as HTMLTextAreaElement | null)?.value || "";
-  if (content.includes("./assets/")) {
-    content = rewritePreviewAssetPaths(content);
-  }
-  if (!iframe || !iframe.contentWindow) return;
+  const iframe = document.querySelector<HTMLIFrameElement>("#post-preview-iframe");
+  if (!iframe?.contentWindow) return;
+  const content = document.querySelector<HTMLTextAreaElement>("#post-content")?.value ?? "";
   iframe.contentWindow.postMessage(
-    { type: "admin-preview-update", content, theme: getAdminPageTheme() },
+    { type: "admin-preview-update", content, assetBase: getPreviewAssetBase(), theme: getAdminPageTheme() },
     window.location.origin
   );
 }
 
-// 预览专用：把正文里相对博客的 ./assets/<name> 重写成 jsDelivr CDN URL。
-// raw.githubusercontent 在部分网络（如国内）不可达，改用项目已使用的 jsDelivr CDN 兜底。
-// 仅用于预览推送，不改变保存在文章里的 markdown（发布照常走 ./assets/ 相对路径）。
-function rewritePreviewAssetPaths(content: string): string {
-  const slug = ((document.getElementById("post-slug") as HTMLInputElement | null) as HTMLInputElement | null)?.value.trim() || "";
-  if (!slug) return content;
+function getPreviewAssetBase(): string {
+  const slug = document.querySelector<HTMLInputElement>("#post-slug")?.value.trim();
+  if (!slug) return "";
   const branch = getBranch();
-  const base = `https://cdn.jsdelivr.net/gh/${encodeURIComponent(REPO_OWNER)}/${encodeURIComponent(REPO_NAME)}@${encodeURIComponent(branch)}/src/content/blog/${encodeURIComponent(slug)}/assets/`;
-  return String(content).replace(/\.\/assets\//g, base);
+  return `https://cdn.jsdelivr.net/gh/${encodeURIComponent(REPO_OWNER)}/${encodeURIComponent(REPO_NAME)}@${encodeURIComponent(branch)}/src/content/blog/${encodeURIComponent(slug)}/`;
 }
 
 // debounce 工具：flush 用于切页签、跳出预览、离开页面时立即落盘
@@ -1281,7 +1274,7 @@ export function initPostHandlers() {
   (document.getElementById("open-preview-editor-btn") as HTMLInputElement | null)?.addEventListener("click", () => {
     try {
       savePendingEditorDraft();
-      const previewSessionId = savePreviewDraft(activeDraftScope || getDraftScope(), getBranch());
+      const previewSessionId = savePreviewDraft(activeDraftScope || getDraftScope(), getBranch(), getPreviewAssetBase());
       const previewUrl = getPreviewPageUrl(previewSessionId);
       window.open(previewUrl, "_blank", "noopener,noreferrer");
       setMsg(
@@ -1526,20 +1519,29 @@ export function initPostHandlers() {
   });
 
   // Publish post
-  let lastPublishedUrl = "";
-  (document.getElementById("verify-publish-btn") as HTMLButtonElement | null)?.addEventListener("click", async (event) => {
-    const button = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
-    if (!lastPublishedUrl) return;
+  let lastPublication: { path: string; sha: string } | undefined;
+  const verifyButton = document.querySelector<HTMLButtonElement>("#verify-publish-btn");
+  verifyButton?.addEventListener("click", async () => {
+    const publication = lastPublication;
+    if (!publication) return;
     const msgEl = (document.getElementById("post-msg") as HTMLElement | null);
-    await runExclusive(button, async () => {
+    await runExclusive(verifyButton, async () => {
       setMsg(msgEl, "正在检查线上版本…");
       try {
-        const response = await fetch(`${lastPublishedUrl}?t=${Date.now()}`, { cache: "no-store" });
+        const response = await fetch(`${baseUrl('/post-versions.json')}?t=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        // 旧版页面同样会返回 200，不能仅凭状态码断言新版本已经部署完成
-        setMsg(msgEl, `页面可访问：${lastPublishedUrl}。旧版本也可能在线，请打开确认正文已更新`);
+        const versions = await response.json();
+        if (lastPublication !== publication) return;
+        const deployed = versions?.[publication.path];
+        if (deployed?.sha === publication.sha && typeof deployed.url === "string") {
+          setMsg(msgEl, `此版本已上线：${new URL(deployed.url, window.location.origin).href}`);
+        } else {
+          setMsg(msgEl, "当前站点还未部署这份文章版本，可以稍后重新检查");
+        }
       } catch (error) {
-        setMsg(msgEl, `尚未上线（${String(error)}）。Pages 构建通常需要几分钟，稍后再检查`, true);
+        if (lastPublication === publication) {
+          setMsg(msgEl, `暂时无法读取线上版本（${String(error)}），可以稍后重新检查`, true);
+        }
       }
     });
   });
@@ -1643,9 +1645,8 @@ export function initPostHandlers() {
             if (getSelectedPostPath() === selectedPath) setSelectedPostPath(path);
           }
         }
-        lastPublishedUrl = new URL(getRelativeLocaleUrl(lang, `/blog/${slug}`), window.location.origin).toString();
-        const verifyBtn = document.getElementById("verify-publish-btn");
-        if (verifyBtn instanceof HTMLElement) verifyBtn.hidden = false;
+        lastPublication = savedSha ? { path, sha: savedSha } : undefined;
+        if (verifyButton) verifyButton.hidden = !lastPublication;
         void loadPostList();
         setMsg(
           msgEl,
@@ -1653,7 +1654,9 @@ export function initPostHandlers() {
             ? `仓库已提交 ${path}，但未能同步本地草稿；请先复制当前正文或重试草稿保存`
             : hasNewerEdit
               ? `已提交 ${path}；请求期间的新修改仍保留在本地草稿`
-              : `已提交，等待部署：${path}（点击「检查是否已上线」核验）`,
+              : lastPublication
+                ? `已提交，等待部署：${path}（点击「检查是否已上线」核验）`
+                : `已提交：${path}。仓库响应缺少文章版本，暂时无法核验部署`,
           localSaveFailed,
         );
       } catch (error) {
