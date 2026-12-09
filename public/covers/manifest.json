@@ -448,11 +448,6 @@
     "post": "高中英语作文笔记",
     "pexelsId": 1154978
   },
-  "d11a8ab81e238dd99c14.webp": {
-    "post": "n维向量与线性相关性",
-    "source": "spare",
-    "ref": "spare-02.webp"
-  },
   "f6ed4ddb8c40aeaeb9f7.webp": {
     "post": "人间草木",
     "source": "spare",
@@ -488,11 +483,6 @@
     "source": "spare",
     "ref": "spare-06.webp"
   },
-  "48e40b24925003cdc6b8.webp": {
-    "post": "矩阵的秩与高斯消元法",
-    "source": "spare",
-    "ref": "spare-10.webp"
-  },
   "754755f6a7991aadb603.webp": {
     "post": "矩阵的逆与初等矩阵",
     "source": "spare",
@@ -507,5 +497,10 @@
     "post": "随机变量的数字特征",
     "source": "spare",
     "ref": "spare-13.webp"
+  },
+  "9bde0b81d7631622c9e7.webp": {
+    "post": "高斯消元与线性方程组解的结构",
+    "source": "spare",
+    "ref": "spare-14.webp"
   }
 }
