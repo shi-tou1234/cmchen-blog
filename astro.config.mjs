@@ -19,10 +19,40 @@ import { remarkTypst } from './src/plugins/remark-typst.mjs';
 import { remarkAutoMath } from './src/plugins/remark-auto-math.mjs';
 import { remarkNormalizeLinks } from './src/plugins/remark-normalize-links.mjs';
 import { rehypeKatexPaths } from './src/plugins/rehype-katex-paths.mjs';
+import { mkdir, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
+/** @type {import('astro').AstroIntegration} */
+const blogAssets = {
+  name: 'blog-assets',
+  hooks: {
+    'astro:build:setup'({ target, updateConfig }) {
+      if (target !== 'client') return;
+      // 这些小模块在每个页面都被引用，合并后可避免连续的网络往返。
+      function manualChunks(/** @type {string} */ id) {
+        if (/\/src\/utils\/(back-to-top|copy|modal|page-lifecycle|post-toc|scroll|url-utils|viewport)\.ts$/.test(id)) {
+          return 'blog-common';
+        }
+      }
+      updateConfig({ build: { rollupOptions: { output: { manualChunks } } } });
+    },
+    async 'astro:build:done'({ dir }) {
+      const covers = new URL('covers/', dir);
+      await mkdir(new URL('cards/', covers), { recursive: true });
+      const files = (await readdir(covers)).filter(name => /^[a-f0-9]{20}\.webp$/.test(name));
+      // 仅为封面池的 1200×630 照片生成候选图，手绘图和正文图片保持原样。
+      for (const name of files) {
+        const source = sharp(fileURLToPath(new URL(name, covers)));
+        await Promise.all([610, 768].map(width => source.clone()
+          .resize({ width, withoutEnlargement: true })
+          .webp({ quality: 78 })
+          .toFile(fileURLToPath(new URL(`cards/${width}-${name}`, covers)))));
+      }
+    },
+  },
+};
 
-
-// https://astro.build/config
 export default defineConfig({
   site: 'https://shi-tou1234.github.io',
   base: '/cmchen-blog/',
@@ -31,7 +61,7 @@ export default defineConfig({
       entrypoint: 'astro/assets/services/sharp'
     }
   },
-  integrations: [icon({
+  integrations: [blogAssets, icon({
     include: {
       "fa6-brands": ["creative-commons", "github"],
       "fa6-solid": ["align-justify", "arrow-left", "arrow-right", "arrow-up", "box-open", "calculator", "circle", "circle-question", "envelope", "file-lines", "globe", "link", "magnifying-glass", "rss", "table", "text-height"],

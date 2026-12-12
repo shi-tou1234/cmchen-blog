@@ -26,8 +26,6 @@ declare global {
     __postCardRevealObserver?: IntersectionObserver;
     /** 全局键盘快捷键只绑定一次（KeyboardShortcuts.astro） */
     __keyboardShortcutsBound?: boolean;
-    /** MainPageLayout 弹层焦点圈住函数（历史遗留接口） */
-    __blogTrapFocus?: (el: Element) => void;
   }
 
   interface Element {
