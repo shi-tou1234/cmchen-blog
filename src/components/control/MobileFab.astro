@@ -67,7 +67,7 @@ import headerContact from "@/data/header-contact";
 </div>
 
 <script>
-import { getTocHeadings, scrollToTocHeading, getTocScrollOffset } from "../../utils/post-toc";
+import { getTocHeadings, scrollToTocHeading, activeTocId } from "../../utils/post-toc";
 
 function initMobileFab() {
   const fab = document.getElementById('mobile-fab');
@@ -212,6 +212,7 @@ function initMobileFab() {
 
   // 阅读进度环
   const progress = document.getElementById('mobile-fab-progress');
+  let lastActiveId = '';
   const updateProgress = () => {
     if (!(progress instanceof SVGCircleElement)) return;
     const doc = document.documentElement;
@@ -225,11 +226,9 @@ function initMobileFab() {
 
     // 目录当前章节与桌面侧栏共用标题数据
     if (tocList instanceof HTMLElement && tocHeadings.length > 0) {
-      let activeId = tocHeadings[0].id;
-      const line = window.scrollY + getTocScrollOffset() + 24;
-      tocHeadings.forEach((heading) => {
-        if (heading.element.getBoundingClientRect().top + window.scrollY <= line) activeId = heading.id;
-      });
+      const activeId = activeTocId(tocHeadings, 24);
+      if (activeId === lastActiveId) return;
+      lastActiveId = activeId;
       (tocList.querySelectorAll('[data-toc-target]') as NodeListOf<HTMLElement>).forEach((btn) => {
         const isActive = btn.dataset.tocTarget === activeId;
         btn.classList.toggle('is-active', isActive);
