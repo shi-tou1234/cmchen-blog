@@ -147,10 +147,7 @@ function mountSearch() {
 
       const { results: matches } = await window.pagefind.search(query, filter ? { filters: { category: filter } } : undefined);
       if (!isCurrent()) return;
-      const articles = await Promise.all(matches.slice(0, resultLimit).map((match) => match.data()));
-      if (!isCurrent()) return;
-
-      if (!articles.length) {
+      if (!matches.length) {
         const retry = filter ? '<button type="button" class="search-suggestion-chip" data-search-reset-category>搜索全站</button>' : '';
         showStatus(filter ? `「${filter}」中没有找到“${query}”` : `没有找到“${query}”`, `
           <p class="mt-1 text-sm">换个关键词试试，或减少一些字词</p>
@@ -160,17 +157,47 @@ function mountSearch() {
         return;
       }
 
-      results.innerHTML = articles.map((article) => `
-        <div class="border-b border-[var(--border-color)] p-4 hover:bg-[var(--hover-bg-color)]">
-          <a href="${escapeHtml(article.url)}" class="block no-underline">
-            <h3 class="mb-2 text-lg font-semibold text-[var(--text-color)]">${escapeHtml(article.meta.title || article.url)}</h3>
-            <p class="text-sm text-[var(--cover-subtitle-color)]">${article.excerpt}</p>
-          </a>
-        </div>`).join('') + (matches.length > articles.length ? `
-        <p class="p-3 text-center text-xs text-[var(--cover-subtitle-color)]">
-          共 ${matches.length} 条结果，仅显示前 ${articles.length} 条
-        </p>` : '');
-      feedback.textContent = `找到 ${matches.length} 条结果`;
+      let shown = 0;
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'block w-full p-3 text-sm text-[var(--link-color)] hover:bg-[var(--hover-bg-color)]';
+
+      const appendPage = async () => {
+        const batch = matches.slice(shown, shown + resultLimit);
+        const articles = await Promise.all(batch.map(match => match.data()));
+        if (!isCurrent()) return;
+
+        if (!shown) results.replaceChildren(more);
+        const first = shown;
+        more.insertAdjacentHTML('beforebegin', articles.map((article) => `
+          <div class="border-b border-[var(--border-color)] p-4 hover:bg-[var(--hover-bg-color)]">
+            <a href="${escapeHtml(article.url)}" class="block no-underline">
+              <h3 class="mb-2 text-lg font-semibold text-[var(--text-color)]">${escapeHtml(article.meta.title || article.url)}</h3>
+              <p class="text-sm text-[var(--cover-subtitle-color)]">${article.excerpt}</p>
+            </a>
+          </div>`).join(''));
+        shown += articles.length;
+        feedback.textContent = `共 ${matches.length} 条结果，已显示 ${shown} 条`;
+        if (first && document.activeElement === more) {
+          results.children[first]?.querySelector('a')?.focus({ preventScroll: true });
+        }
+        if (shown === matches.length) more.remove();
+        else more.textContent = `加载更多（${shown} / ${matches.length}）`;
+      };
+
+      more.onclick = async () => {
+        if (!isCurrent() || more.getAttribute('aria-disabled') === 'true') return;
+        more.setAttribute('aria-disabled', 'true');
+        more.textContent = '加载中…';
+        try {
+          await appendPage();
+        } catch {
+          more.textContent = '加载失败，点击重试';
+        } finally {
+          more.removeAttribute('aria-disabled');
+        }
+      };
+      await appendPage();
     } catch (error) {
       if (!isCurrent()) return;
       console.warn('Search failed:', error);
@@ -192,7 +219,7 @@ function mountSearch() {
   trigger.addEventListener('click', () => controller.open(trigger), { signal });
   modal.querySelector('#close-search')?.addEventListener('click', () => controller.close(), { signal });
   modal.addEventListener('click', (event) => {
-    if (event.target instanceof Node && !panel?.contains(event.target)) controller.close();
+    if (panel && !event.composedPath().includes(panel)) controller.close();
   }, { signal });
   // 开始组词时，取消上一次输入留下的定时器和正在等待的结果。
   input.addEventListener('compositionstart', cancelSearch, { signal });
