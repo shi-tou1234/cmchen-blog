@@ -183,6 +183,31 @@ function field(id: string) {
   return document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 }
 
+// 纯文本设置只声明一次字段、控件和必填提示，加载与保存共用映射。
+function bindTextSettings<K extends string>(
+  name: string, label: string, path: string, message: string,
+  parse: (_source: string) => Record<K, string>,
+  build: (_values: Record<K, string>) => string,
+  fields: Record<K, [string, string]>,
+) {
+  bindSetting("load-" + name, async ({ read }) => {
+    const values = parse(await read(path));
+    for (const key in fields) field(fields[key][0]).value = values[key] || "";
+    return label + "加载成功";
+  });
+  bindSetting("save-" + name, async ({ save }) => {
+    const values = {} as Record<K, string>;
+    for (const key in fields) {
+      const [id, hint] = fields[key];
+      const value = field(id)?.value.trim();
+      if (!value) throw new Error("请填写" + hint);
+      values[key] = value;
+    }
+    await save(path, build(values), message);
+    return label + "保存成功";
+  });
+}
+
 export function initSiteSettingsHandlers() {
   // About markdown
   bindSetting("load-about-markdown", async ({ read }) => {
@@ -302,38 +327,15 @@ export function initSiteSettingsHandlers() {
   });
 
   // About profile
-  bindSetting("load-about-profile", async ({ read }) => {
-    const content = await read(ABOUT_PROFILE_PATH);
-    const profile = parseAboutProfileFromTs(content);
-
-    field("about-mbti").value = profile.mbti || "";
-    field("about-mbti-link").value = profile.mbtiLink || "";
-    field("about-major").value = profile.major || "";
-    field("about-major-link").value = profile.majorLink || "";
-    field("about-recent-doing").value = profile.recentDoing || "";
-    field("about-recent-reading").value = profile.recentReading || "";
-    return "关于特质加载成功";
-  });
-
-  bindSetting("save-about-profile", async ({ save }) => {
-    const mbti = field("about-mbti")?.value.trim() || "";
-    const mbtiLink = field("about-mbti-link")?.value.trim() || "";
-    const major = field("about-major")?.value.trim() || "";
-    const majorLink = field("about-major-link")?.value.trim() || "";
-    const recentDoing = field("about-recent-doing")?.value.trim() || "";
-    const recentReading = field("about-recent-reading")?.value.trim() || "";
-
-    if (!mbti) throw new Error("请填写 MBTI");
-    if (!mbtiLink) throw new Error("请填写 MBTI 介绍链接");
-    if (!major) throw new Error("请填写所学专业");
-    if (!majorLink) throw new Error("请填写专业百科链接");
-    if (!recentDoing) throw new Error("请填写最近在做");
-    if (!recentReading) throw new Error("请填写最近读书");
-
-    const content = buildAboutProfileTs({ mbti, mbtiLink, major, majorLink, recentDoing, recentReading });
-    await save(ABOUT_PROFILE_PATH, content, "about: update profile");
-    return "关于特质保存成功";
-  });
+  bindTextSettings("about-profile", "关于特质", ABOUT_PROFILE_PATH, "about: update profile",
+    parseAboutProfileFromTs, buildAboutProfileTs, {
+      mbti: ["about-mbti", " MBTI"],
+      mbtiLink: ["about-mbti-link", " MBTI 介绍链接"],
+      major: ["about-major", "所学专业"],
+      majorLink: ["about-major-link", "专业百科链接"],
+      recentDoing: ["about-recent-doing", "最近在做"],
+      recentReading: ["about-recent-reading", "最近读书"],
+    });
 
   // Tools links
   bindSetting("load-tools-links", async ({ read }) => {
@@ -401,36 +403,23 @@ export function initSiteSettingsHandlers() {
     return `linear-gradient(-45deg, hsl(${hue}, ${sat}%, ${light}%) 0%, hsl(${hue2}, ${sat2}%, ${light2}%) 100%)`;
   }
 
-  function updateColorPreview() {
-    const grad = getGradientFromSliders();
-    const preview = (document.getElementById("color-preview") as HTMLElement | null);
-
-    const text = (document.getElementById("color-preview-text") as HTMLElement | null);
-
-    if (preview) preview.style.background = grad;
-    if (text) text.textContent = grad;
+  const presets = document.querySelectorAll<HTMLElement>(".gradient-preset-btn");
+  function showGradient(gradient: string, selected?: HTMLElement) {
+    const preview = document.getElementById("color-preview");
+    const text = document.getElementById("color-preview-text");
+    if (preview) preview.style.background = gradient;
+    if (text) text.textContent = gradient;
+    for (const btn of presets) btn.style.borderColor = btn === selected ? "var(--link-color)" : "transparent";
   }
 
-  document.getElementById("color-hue-slider")?.addEventListener("input", updateColorPreview);
-  document.getElementById("color-sat-slider")?.addEventListener("input", updateColorPreview);
-  document.getElementById("color-light-slider")?.addEventListener("input", updateColorPreview);
-
-  document.querySelectorAll(".gradient-preset-btn").forEach(function(btn) {
-    btn.addEventListener("click", function() {
-      const grad = (btn as HTMLElement).getAttribute("data-grad");
-      if (!grad) return;
-      const preview = (document.getElementById("color-preview") as HTMLElement | null);
-
-      const text = (document.getElementById("color-preview-text") as HTMLElement | null);
-
-      if (preview) preview.style.background = grad;
-      if (text) text.textContent = grad;
-      document.querySelectorAll(".gradient-preset-btn").forEach(function(b) {
-        (b as HTMLElement).style.borderColor = "transparent";
-      });
-      (btn as HTMLElement).style.borderColor = "var(--link-color)";
+  for (const channel of ["hue", "sat", "light"]) {
+    field("color-" + channel + "-slider")?.addEventListener("input", () => showGradient(getGradientFromSliders()));
+  }
+  for (const btn of presets) {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.grad) showGradient(btn.dataset.grad, btn);
     });
-  });
+  }
 
   document.getElementById("apply-gradient-btn")?.addEventListener("click", function() {
     const textarea = document.getElementById("tools-links-content") as HTMLTextAreaElement | null;
@@ -438,8 +427,8 @@ export function initSiteSettingsHandlers() {
     const gradText = document.getElementById("color-preview-text")?.textContent || "";
     if (!gradText) return;
 
-    const raw = textarea.value.trim();
-    if (!raw) {
+    const raw = textarea.value;
+    if (!raw.trim()) {
       setMsg(document.getElementById("tools-links-msg"), "请先在文本框中输入 JSON 数据", true);
       return;
     }
@@ -453,14 +442,19 @@ export function initSiteSettingsHandlers() {
       return;
     }
 
-    const cursorPos = textarea.selectionStart;
-    const textBefore = raw.slice(0, cursorPos);
-    let targetIndex = -1;
-    const matches = textBefore.match(/\{\s*"name"/g);
-    if (matches) targetIndex = matches.length - 1;
-    if (targetIndex < 0 || targetIndex >= links.length) targetIndex = links.length - 1;
+    // 只数外层数组的分隔符，跳过字符串及嵌套对象，保留原始光标偏移。
+    let depth = 0;
+    let targetIndex = 0;
+    for (const token of raw.matchAll(/"(?:\\.|[^"\\])*"|[{}[\],]/g)) {
+      if (token.index >= textarea.selectionStart) break;
+      switch (token[0]) {
+        case "[": case "{": depth++; break;
+        case "]": case "}": depth--; break;
+        case ",": if (depth === 1) targetIndex++; break;
+      }
+    }
 
-    if (!links[targetIndex]) {
+    if (!links[targetIndex] || typeof links[targetIndex] !== "object" || Array.isArray(links[targetIndex])) {
       setMsg(document.getElementById("tools-links-msg"), "未找到可应用颜色的条目", true);
       return;
     }
@@ -471,26 +465,11 @@ export function initSiteSettingsHandlers() {
   });
 
   // Header contact
-  bindSetting("load-header-contact", async ({ read }) => {
-    const content = await read(HEADER_CONTACT_PATH);
-    const contact = parseHeaderContactFromTs(content);
-
-    field("header-github").value = contact.githubUrl || "";
-    field("header-email").value = contact.email || "";
-    return "联系方式加载成功";
-  });
-
-  bindSetting("save-header-contact", async ({ save }) => {
-    const githubUrl = field("header-github")?.value.trim() || "";
-    const email = field("header-email")?.value.trim() || "";
-
-    if (!githubUrl) throw new Error("请填写 GitHub 首页链接");
-    if (!email) throw new Error("请填写邮箱地址");
-
-    const content = buildHeaderContactTs({ githubUrl, email });
-    await save(HEADER_CONTACT_PATH, content, "header: update contact links");
-    return "联系方式保存成功";
-  });
+  bindTextSettings("header-contact", "联系方式", HEADER_CONTACT_PATH, "header: update contact links",
+    parseHeaderContactFromTs, buildHeaderContactTs, {
+      githubUrl: ["header-github", " GitHub 首页链接"],
+      email: ["header-email", "邮箱地址"],
+    });
 
   // Blog guide
   bindSetting("load-blog-guide", async ({ read }) => {
@@ -529,29 +508,12 @@ export function initSiteSettingsHandlers() {
   });
 
   // Site info（标题/标语/创建时间）
-  bindSetting("load-site-info", async ({ read }) => {
-    const content = await read(SITE_INFO_PATH);
-    const info = parseSiteInfoFromTs(content);
-
-    field("site-info-title").value = info.title || "";
-    field("site-info-slogan").value = info.slogan || "";
-    field("site-info-created-at").value = info.createdAt || "";
-    return "站点信息加载成功";
-  });
-
-  bindSetting("save-site-info", async ({ save }) => {
-    const title = field("site-info-title")?.value.trim() || "";
-    const slogan = field("site-info-slogan")?.value.trim() || "";
-    const createdAt = field("site-info-created-at")?.value.trim() || "";
-
-    if (!title) throw new Error("请填写站点标题");
-    if (!slogan) throw new Error("请填写网站标语");
-    if (!createdAt) throw new Error("请填写创建时间（格式 YYYY-MM-DD）");
-
-    const content = buildSiteInfoTs({ title, slogan, createdAt });
-    await save(SITE_INFO_PATH, content, "site: update site info");
-    return "站点信息保存成功";
-  });
+  bindTextSettings("site-info", "站点信息", SITE_INFO_PATH, "site: update site info",
+    parseSiteInfoFromTs, buildSiteInfoTs, {
+      title: ["site-info-title", "站点标题"],
+      slogan: ["site-info-slogan", "网站标语"],
+      createdAt: ["site-info-created-at", "创建时间（格式 YYYY-MM-DD）"],
+    });
 
   // 首页签名（打字机）
   bindSetting("load-home-cover", async ({ read }) => {
