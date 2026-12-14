@@ -54,6 +54,10 @@ function mountSearch() {
   const { signal } = lifetime;
   const panel = modal.querySelector('.search-modal-content');
   const scroller = modal.querySelector('.search-modal-body');
+  // 只在返回当前历史项时使用，不向分享链接添加分页和滚动参数。
+  const saved: { url: string; count: number; top: number; index: number } | undefined = history.state?.blogSearch;
+  let resume = saved?.url === location.href ? saved : null;
+  if (saved) history.replaceState({ ...history.state, blogSearch: null }, '');
   const viewport = window.visualViewport;
   let requestId = 0;
   let timer: number | undefined;
@@ -118,6 +122,8 @@ function mountSearch() {
 
   const search = async () => {
     cancelSearch();
+    const position = resume;
+    resume = null;
     const currentRequest = requestId;
     const query = input.value.trim();
     const filter = category?.value ?? '';
@@ -163,7 +169,8 @@ function mountSearch() {
       more.className = 'block w-full p-3 text-sm text-[var(--link-color)] hover:bg-[var(--hover-bg-color)]';
 
       const appendPage = async () => {
-        const batch = matches.slice(shown, shown + resultLimit);
+        const end = shown === 0 && position ? position.count : shown + resultLimit;
+        const batch = matches.slice(shown, end);
         const articles = await Promise.all(batch.map(match => match.data()));
         if (!isCurrent()) return;
 
@@ -171,7 +178,7 @@ function mountSearch() {
         const first = shown;
         more.insertAdjacentHTML('beforebegin', articles.map((article) => `
           <div class="border-b border-[var(--border-color)] p-4 hover:bg-[var(--hover-bg-color)]">
-            <a href="${escapeHtml(article.url)}" class="block no-underline">
+            <a data-search-article href="${escapeHtml(article.url)}" class="block no-underline">
               <h3 class="mb-2 text-lg font-semibold text-[var(--text-color)]">${escapeHtml(article.meta.title || article.url)}</h3>
               <p class="text-sm text-[var(--cover-subtitle-color)]">${article.excerpt}</p>
             </a>
@@ -198,6 +205,10 @@ function mountSearch() {
         }
       };
       await appendPage();
+      if (position && scroller && isCurrent()) {
+        results.children[position.index]?.querySelector('a')?.focus({ preventScroll: true });
+        scroller.scrollTop = position.top;
+      }
     } catch (error) {
       if (!isCurrent()) return;
       console.warn('Search failed:', error);
@@ -248,6 +259,13 @@ function mountSearch() {
   }, { signal });
   results.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
+    const article = event.target.closest('[data-search-article]');
+    if (article && scroller) {
+      const links = [...results.querySelectorAll('[data-search-article]')];
+      const blogSearch = { url: location.href, count: links.length, index: links.indexOf(article), top: scroller.scrollTop };
+      history.replaceState({ ...history.state, blogSearch }, '');
+      return;
+    }
     if (event.target.closest('[data-search-reset-category]') && category) {
       category.value = '';
       input.focus();
