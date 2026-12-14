@@ -57,15 +57,12 @@ const coverTones = [
 const coverTone = coverTones[hashString(entry.id) % coverTones.length];
 
 // 首屏两张直接绘制、不进「先模糊后渐显」的滤镜流程，避免拖住 LCP；
-// 其余卡片仍按 95ms 步进错峰入场。
-const shouldReveal = index > 1;
-const revealDelay = index * 95;
 const isEagerCover = index < 2;
 ---
 
 <article
-  data-card-reveal={shouldReveal || undefined}
-  style={`--card-reveal-delay:${revealDelay}ms;--post-card-light:${coverTone.light};--post-card-dark:${coverTone.dark};`}
+  data-card-reveal={!isEagerCover || undefined}
+  style={`--post-card-light:${coverTone.light};--post-card-dark:${coverTone.dark};`}
   class:list={['post-card', hasImage ? 'post-card--with-image' : 'post-card--no-image']}
 >
   <a href={pageUrl} aria-label={cardLabel} class="post-card__stretched-link"></a>

@@ -19,7 +19,8 @@ import { remarkTypst } from './src/plugins/remark-typst.mjs';
 import { remarkAutoMath } from './src/plugins/remark-auto-math.mjs';
 import { remarkNormalizeLinks } from './src/plugins/remark-normalize-links.mjs';
 import { rehypeKatexPaths } from './src/plugins/rehype-katex-paths.mjs';
-import { mkdir, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
@@ -39,15 +40,29 @@ const blogAssets = {
     },
     async 'astro:build:done'({ dir }) {
       const covers = new URL('covers/', dir);
-      await mkdir(new URL('cards/', covers), { recursive: true });
+      const cards = new URL('cards/', covers);
+      const cache = 'node_modules/.astro/card-covers';
+      await Promise.all([cards, cache].map(path => mkdir(path, { recursive: true })));
       const files = (await readdir(covers)).filter(name => /^[a-f0-9]{20}\.webp$/.test(name));
       // 仅为封面池的 1200×630 照片生成候选图，手绘图和正文图片保持原样。
       for (const name of files) {
-        const source = sharp(fileURLToPath(new URL(name, covers)));
-        await Promise.all([610, 768].map(width => source.clone()
-          .resize({ width, withoutEnlargement: true })
-          .webp({ quality: 78 })
-          .toFile(fileURLToPath(new URL(`cards/${width}-${name}`, covers)))));
+        const source = await readFile(new URL(name, covers));
+        // 文件名来自文章目录，换图时可能不变。用原图内容和编码参数判定缓存。
+        const quality = 78;
+        const key = createHash('sha256').update(source).digest('hex');
+        await Promise.all([610, 768].map(async width => {
+          const cached = `${cache}/${key}-${width}-${quality}-${sharp.versions.sharp}.webp`;
+          const output = new URL(`${width}-${name}`, cards);
+          try {
+            await copyFile(cached, output);
+          } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+            await sharp(source).resize({ width, withoutEnlargement: true })
+              .webp({ quality }).toFile(fileURLToPath(output));
+            await copyFile(output, cached + ".tmp");
+            await rename(cached + ".tmp", cached);
+          }
+        }));
       }
     },
   },
