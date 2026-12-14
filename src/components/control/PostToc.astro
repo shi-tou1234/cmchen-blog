@@ -29,7 +29,7 @@ const { title } = Astro.props;
 </div>
 
 <script>
-  import { onPageLifecycle } from "../../utils/page-lifecycle";
+  import { onPageLifecycle, pageSignal } from "../../utils/page-lifecycle";
   import { getScrollProgressPercent } from "../../utils/scroll";
   import { activeTocId, getTocHeadings, scrollToTocHeading } from "../../utils/post-toc";
 
@@ -75,8 +75,9 @@ function initPostToc() {
     return link;
   });
   let activeId = '';
-  let tickingProgress = false;
-  let navigatingTimeout: any = null;
+  const signal = pageSignal();
+  let frame = 0;
+  let navigatingTimeout: number | undefined;
   let isNavigating = false;
   let suspendAutoKeepVisibleUntil = 0;
 
@@ -92,18 +93,12 @@ function initPostToc() {
   };
 
   const onScrollProgress = () => {
-    if (!tickingProgress) {
-      tickingProgress = true;
-      window.requestAnimationFrame(() => {
-        try {
-          updateProgress();
-          if (!isNavigating) updateActive(activeTocId(headings));
-        } catch (e) {
-          console.warn('TOC scroll update error:', e);
-        }
-        tickingProgress = false;
-      });
-    }
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      updateProgress();
+      if (!isNavigating) updateActive(activeTocId(headings));
+    });
   };
 
   const setPanelOpen = (open: boolean) => {
@@ -131,61 +126,21 @@ function initPostToc() {
     }
   };
 
-  const updateActive = (id: string) => {
-    if (!id || activeId === id) return;
+  const updateActive = (id: string, force = false) => {
+    if (!id || (!force && activeId === id)) return;
     activeId = id;
-    links.forEach((link) => {
-      const isActive = link.getAttribute('data-toc-target') === id;
-      link.classList.toggle('is-active', isActive);
-      if (isActive) {
-        keepActiveLinkVisible(link as HTMLElement, false);
-      }
-    });
+    for (const link of links) {
+      const active = link.dataset.tocTarget === id;
+      link.classList.toggle('is-active', active);
+      if (active) keepActiveLinkVisible(link, force);
+    }
   };
 
-  const forceActive = (id: string) => {
-    if (!id) return;
-    if (navigatingTimeout) {
-      clearTimeout(navigatingTimeout);
-      navigatingTimeout = null;
-    }
-    if ((window as any).__postTocScrollEndHandler) {
-      window.removeEventListener('scrollend', (window as any).__postTocScrollEndHandler);
-    }
-    isNavigating = true;
-    activeId = id;
-    links.forEach((link) => {
-      const isActive = link.getAttribute('data-toc-target') === id;
-      link.classList.toggle('is-active', isActive);
-      if (isActive) {
-        keepActiveLinkVisible(link as HTMLElement, true);
-      }
-    });
-
-    const endNavigation = () => {
-      clearTimeout(navigatingTimeout);
-      isNavigating = false;
-      navigatingTimeout = null;
-      if ((window as any).__postTocScrollEndHandler) {
-        window.removeEventListener('scrollend', (window as any).__postTocScrollEndHandler);
-        (window as any).__postTocScrollEndHandler = null;
-      }
-      const currentId = activeTocId(headings);
-      if (currentId) {
-        updateActive(currentId);
-      }
-    };
-
-    (window as any).__postTocScrollEndHandler = endNavigation;
-    window.addEventListener('scrollend', endNavigation, { once: true });
-
-    navigatingTimeout = setTimeout(() => {
-      endNavigation();
-    }, 1200);
-  };
-
-  const scrollToHeading = (targetId: string) => {
-    scrollToTocHeading(targetId);
+  const endNavigation = () => {
+    clearTimeout(navigatingTimeout);
+    window.removeEventListener('scrollend', endNavigation);
+    isNavigating = false;
+    updateActive(activeTocId(headings));
   };
 
   links.forEach((link) => {
@@ -198,8 +153,12 @@ function initPostToc() {
         setPanelOpen(false);
       }
 
-      forceActive(targetId);
-      scrollToHeading(targetId);
+      isNavigating = true;
+      updateActive(targetId, true);
+      clearTimeout(navigatingTimeout);
+      window.addEventListener('scrollend', endNavigation, { once: true, signal });
+      navigatingTimeout = window.setTimeout(endNavigation, 1200);
+      scrollToTocHeading(targetId);
     });
   });
 
@@ -216,7 +175,11 @@ function initPostToc() {
   );
 
   headings.forEach((heading) => observer.observe(heading.element));
-  document.addEventListener('astro:before-swap', () => observer.disconnect(), { once: true });
+  signal.addEventListener('abort', () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(navigatingTimeout);
+  });
   updateActive(activeTocId(headings));
   updateProgress();
 
@@ -227,10 +190,6 @@ function initPostToc() {
   closeBtn.onclick = () => setPanelOpen(false);
 
   // 点击目录外关闭（换页时先摘掉上一次的，避免累积）
-  const oldClickHandler = (window as any).__postTocClickHandler;
-  if (oldClickHandler) {
-    document.removeEventListener('click', oldClickHandler);
-  }
   const handleDocClick = (event: Event) => {
     if (!panel.classList.contains('is-open')) return;
     const target = event.target;
@@ -238,8 +197,7 @@ function initPostToc() {
       setPanelOpen(false);
     }
   };
-  document.addEventListener('click', handleDocClick);
-  (window as any).__postTocClickHandler = handleDocClick;
+  document.addEventListener('click', handleDocClick, { signal });
 
   let touchStartY = 0;
   let touchCurrentY = 0;
@@ -285,10 +243,6 @@ function initPostToc() {
     panel.style.opacity = '';
   });
 
-  const oldEscHandler = (window as any).__postTocEscHandler;
-  if (oldEscHandler) {
-    document.removeEventListener('keydown', oldEscHandler);
-  }
 
   const escHandler = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && panel.classList.contains('is-open')) {
@@ -296,16 +250,10 @@ function initPostToc() {
     }
   };
 
-  document.addEventListener('keydown', escHandler);
-  (window as any).__postTocEscHandler = escHandler;
+  document.addEventListener('keydown', escHandler, { signal });
 
-  const oldScrollHandler = (window as any).__postTocScrollHandler;
-  if (oldScrollHandler) {
-    document.removeEventListener('scroll', oldScrollHandler, true);
-  }
 
-  document.addEventListener('scroll', onScrollProgress, { passive: true, capture: true });
-  (window as any).__postTocScrollHandler = onScrollProgress;
+  document.addEventListener('scroll', onScrollProgress, { passive: true, capture: true, signal });
 
   if (window.innerWidth >= 1024) {
     setPanelOpen(false);
