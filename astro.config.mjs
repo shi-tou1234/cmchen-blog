@@ -107,7 +107,7 @@ export default defineConfig({
             : 'warn',
       }],
       rehypeKatexPaths,
-      customFigurePlugin,
+      [customFigurePlugin, { loading: 'lazy', decoding: 'async' }],
       [
         rehypeComponents,
         {
