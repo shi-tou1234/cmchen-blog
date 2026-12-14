@@ -181,8 +181,12 @@ function mountSearch() {
   };
 
   const scheduleSearch = () => {
+    if (!input.value.trim()) {
+      void search();
+      return;
+    }
     cancelSearch();
-    timer = window.setTimeout(() => void search(), 300);
+    timer = window.setTimeout(() => void search(), 150);
   };
 
   trigger.addEventListener('click', () => controller.open(trigger), { signal });
@@ -190,6 +194,8 @@ function mountSearch() {
   modal.addEventListener('click', (event) => {
     if (event.target instanceof Node && !panel?.contains(event.target)) controller.close();
   }, { signal });
+  // 开始组词时，取消上一次输入留下的定时器和正在等待的结果。
+  input.addEventListener('compositionstart', cancelSearch, { signal });
   input.addEventListener('input', (event) => {
     if (!(event instanceof InputEvent) || !event.isComposing) scheduleSearch();
   }, { signal });
