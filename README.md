@@ -20,7 +20,7 @@
 
 - **主题系统**：明亮（暖纸色）/ 暗黑（暖深色）/ 跟随系统三种模式，切换时以按钮为圆心的圆形揭示动画过渡，尊重 `prefers-reduced-motion`
 - **字号调节**：正文字号 80%–150% 滑杆调节，偏好写入 localStorage 长期记住
-- **文章列表**：A「浅色漫染」单列卡片，桌面按文章顺序交替展示左文右图、左图右文，手机保持上图下文；封面使用独立图片区域减少裁切，仅在图文交界处保留短渐变，露出更多清晰画面；E「轻量组合」以线稿图标、子分类标签和日期信息补充文字层次，无封面或图片加载失败时收拢为纯文字卡片。封面按 610 / 768 / 1200 三档候选图输出，首屏两张直接绘制并提高抓取优先级，其余懒加载、错峰入场；分类与封面解析统一在列表层完成，卡片组件只负责渲染
+- **文章列表**：单列卡片，封面与文字共享连续画面，桌面端偶数张镜像、图文左右交替，手机端保持上图下文；封面按 610 / 768 / 1200 三档候选图输出，首屏两张直接绘制并提高抓取优先级，其余懒加载、错峰入场；无封面或图片加载失败时收拢为纯文字卡片；分类与封面解析统一在列表层完成，卡片组件只负责渲染
 - **移动归档**：标题正常换行、两行摘要直接显示，点击文章进入阅读；桌面保留悬停展开摘要，大屏触摸设备同样常显摘要
 - **阅读进度**：页面顶部全局进度条、浮动按钮上的进度环、目录面板内的进度百分比
 - **沉浸阅读**：文章页支持进入全屏阅读模式，自动隐藏导航与侧栏
@@ -30,8 +30,7 @@
 
 ### 移动端体验
 
-- **收拢式浮动按钮（FAB）**：全部移动端页面右上角只有一个带阅读进度环的圆钮，点击展开「菜单 / 目录 / 返回上一页 / 评论 / 回顶」（目录、返回、评论仅在文章页出现），平时收拢不遮挡正文
-- **快捷操作面板**：由 FAB 的「菜单」打开，提供搜索、主题、指南、邮箱、字体五个快捷入口，图标按钮样式
+- **收拢式浮动按钮（FAB）**：全部移动端页面右上角只有一个带阅读进度环的圆钮，点击直接展开快捷操作「搜索 / 主题 / 博客功能说明 / 复制邮箱 / 字号 / 回顶」（文章页另有「目录 / 返回上一页 / 评论」），平时收拢不遮挡正文
 - **底部导航栏**：首页 / 归档 / 关于 / 工具栏四个固定入口，毛玻璃背景并适配安全区
 - **工具栏页面**（`/tools`）：集中存放常用外部工具与项目链接
 
@@ -76,7 +75,7 @@ pnpm install        # 安装依赖
 pnpm dev            # 启动开发服务器 http://localhost:4321
 pnpm build          # 构建并生成 pagefind 索引到 dist/
 pnpm preview        # 预览构建产物
-pnpm newpost <路径> [语言]   # 新建文章，如 pnpm newpost docs/test.md zh-cn
+pnpm newpost <目录名>   # 新建文章目录（如 pnpm newpost 我的新文章），生成 src/content/blog/<目录名>/zh-cn.md
 pnpm check          # astro check 类型检查
 pnpm lint           # ESLint 检查（lint:fix 自动修复）
 pnpm format         # Prettier 格式化
@@ -86,7 +85,7 @@ pnpm format         # Prettier 格式化
 
 ```text
 src/
-├── components/       # 组件（header/ 头部与抽屉、control/ 交互控件、admin/ 后台、misc/ 杂项）
+├── components/       # 组件（header/ 头部、control/ 交互控件、admin/ 后台、misc/ 杂项）
 ├── content/blog/     # 文章（Content Collections，每篇一个目录 + 语言 md）
 ├── layouts/          # 布局（Layout / MainPageLayout）
 ├── pages/            # 路由（首页、文章、归档、关于、工具栏、admin、404）
@@ -109,8 +108,8 @@ pnpm run dist:electron    # 一键打包：桌面形态构建 + 精简 electron 
 
 产物输出到 `release/`：
 
-- `cmchen-blog-desktop 0.0.1.exe`：portable 便携版，双击即用
-- `cmchen-blog-desktop Setup 0.0.1.exe`：NSIS 安装版
+- `cmchen-blog-desktop <版本>.exe`：portable 便携版，双击即用
+- `cmchen-blog-desktop Setup <版本>.exe`：NSIS 安装版
 
 实现要点：桌面壳基于 [Electron](https://www.electronjs.org/)，启动时先在回环地址打开本地快照并探测线上站点。站点可达时切到线上，已开始阅读则显示手动切换入口（Pagefind 搜索依赖 http 源，两种模式均已处理）；线上地址可用环境变量 `DESKTOP_ONLINE_URL` 覆盖；staging 精简打包仅携带 serve-handler 依赖闭包（12 个包），exe 约 147MB。调试时先 `pnpm run build:desktop` 再 `pnpm exec electron .`。只有想让「离线快照」更新时才需要重新打包。
 
@@ -120,7 +119,7 @@ pnpm run dist:electron    # 一键打包：桌面形态构建 + 精简 electron 
 
 封面采用「**每篇一张专属图、精选池 + 自动补齐**」，完全不需要 API Key：
 
-- 每篇文章按 ID 的 sha256 生成唯一文件名（`public/covers/<hash>.webp`），106 篇互不重复。
+- 每篇文章按 ID 的 sha256 生成唯一文件名（`public/covers/<hash>.webp`），互不重复。
 - 图库由三部分组成：人工筛过的 Unsplash 精选照片、`cn.bing.com` 每日壁纸（专业风光大片），以及从 Pexels CDN 里按亮度/色彩/熵/肤色等规则筛出的风景静物。明显不合格的图片编号记录在 `script/cover-rejects.json`，永久拉黑。
 - `pnpm run covers:curated` 会重新拉取精选照片、替换黑名单图片，并将预留图保存到 `script/cover-spares/`。网站只发布分配给文章的封面。
 - `pnpm run covers:ensure`：扫描文章，新文章**优先从预留池取一张，完全不联网**；预留耗尽才回退到 Pexels CDN 自动下载并做质量筛选。已有封面直接复用，旧文章封面永不改变；删除文章时自动清理孤儿图片与记录。
