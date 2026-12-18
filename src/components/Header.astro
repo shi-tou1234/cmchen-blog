@@ -31,6 +31,13 @@ const normalizePath = (path: string) => {
 const currentPath = normalizePath(Astro.url.pathname);
 const isCurrentPage = (path: string) => normalizePath(path) === currentPath;
 
+const navItems = [
+  { href: indexPage, label: t("header.home") },
+  { href: archivesPage, label: t("header.archive") },
+  { href: aboutPage, label: t("header.about") },
+  { href: toolsPage, label: t("header.tools") },
+];
+
 /** 导航链接共用样式：链接全透明，当前页由透明的 #nav-indicator 描边 + 文字色/下划线区分 */
 const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg px-2 lg:px-3 py-1 mx-1 hover:text-current shrink-0 bg-transparent";
 ---
@@ -54,20 +61,13 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
 
     <!-- nav_bar (desktop) -->
     <div id="nav-bar" class="hidden md:flex col-start-2 justify-self-center items-center justify-center font-bold z-20 text-base lg:text-lg">
-        <div id="nav-bar-list" class="transition relative z-10 flex items-center justify-center rounded-outer p-2 overflow-x-auto whitespace-nowrap max-w-[min(58vw,860px)]">
-          <div id="nav-indicator" aria-hidden="true"></div>
-          <a href={ indexPage } data-nav-path={indexPage} aria-current={isCurrentPage(indexPage) ? 'page' : undefined} class={navLinkClass}>
-            <span class="nav-link-text">{t("header.home")}</span>
-          </a>
-          <a href={ archivesPage } data-nav-path={archivesPage} aria-current={isCurrentPage(archivesPage) ? 'page' : undefined} class={navLinkClass}>
-            <span class="nav-link-text">{t("header.archive")}</span>
-          </a>
-          <a href={ aboutPage } data-nav-path={aboutPage} aria-current={isCurrentPage(aboutPage) ? 'page' : undefined} class={navLinkClass}>
-            <span class="nav-link-text">{t("header.about")}</span>
-          </a>
-          <a href={ toolsPage } data-nav-path={toolsPage} aria-current={isCurrentPage(toolsPage) ? 'page' : undefined} class={navLinkClass}>
-            <span class="nav-link-text">{t("header.tools")}</span>
-          </a>
+        <div id="nav-bar-list" class="relative z-10 flex items-center justify-center rounded-outer p-2 overflow-x-auto whitespace-nowrap max-w-[min(58vw,860px)]">
+          {navItems.map(({ href, label }) => (
+            <a href={href} data-nav-path={href} aria-current={isCurrentPage(href) ? 'page' : undefined} class={navLinkClass}>
+              {isCurrentPage(href) && <span id="nav-indicator" aria-hidden="true"></span>}
+              <span class="nav-link-text">{label}</span>
+            </a>
+          ))}
       </div>
     </div>
     
@@ -110,19 +110,35 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
   background: linear-gradient(to bottom, var(--bg-color) calc(100% - 32px), transparent 100%);
 }
 
-/* 当前页指示块：只保留一圈极淡的描边并随切换滑动，内部完全透明，不铺暖纸底。 */
+/* 描边由当前链接直接定位，换页时浏览器在两个实测边框间插值。 */
 #nav-indicator {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  border: 1px solid color-mix(in srgb, var(--link-color) 26%, transparent);
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--link-color) 32%, transparent);
   border-radius: 0.5rem;
-  background-color: transparent;
   pointer-events: none;
-  opacity: 0;
-  transition: transform 380ms cubic-bezier(0.2, 0.9, 0.25, 1.1), width 380ms cubic-bezier(0.2, 0.9, 0.25, 1.1), height 220ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.theme-vt) #nav-indicator {
+    view-transition-name: nav-indicator;
+  }
+
+  ::view-transition-group(nav-indicator) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(.22, .72, .25, 1);
+  }
+
+  /* 只移动一层描边，避免新旧快照重叠时发虚。 */
+  ::view-transition-old(nav-indicator) {
+    animation: none;
+    opacity: 0;
+  }
+
+  ::view-transition-new(nav-indicator) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
 }
 
 .header-inner {
@@ -130,15 +146,8 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
   z-index: 2;
 }
 
-#nav-bar-list {
-  transition: transform 0.3s ease;
-}
-
-#nav-bar-list:hover {
-  transform: translateY(-1px);
-}
-
 .header-logo {
+  min-width: 0;
   font-family: var(--font-kai);
   letter-spacing: 1px;
 }
@@ -224,8 +233,9 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
   position: relative;
   display: inline-grid;
   grid-template-areas: "stack";
-  width: 122px;
-  aspect-ratio: 281.85 / 67.61;
+  width: 212px;
+  max-width: 100%;
+  aspect-ratio: 490 / 83;
   vertical-align: middle;
   color: var(--text-color);
   cursor: pointer;
@@ -348,91 +358,9 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
   .header-logo {
     transition: none;
   }
-
-  #nav-indicator {
-    transition: none;
-  }
 }
 
 </style>
-
-<script>
-  import { onPageScoped } from '@utils/page-lifecycle';
-
-  /**
-   * 导航指示块：当前页状态只记在 aria-current，透明描边的位置一律现量。
-   * 点击目标链接时先滑过去（换页后按新地址校正），取消导航则弹回原处。
-   * 参考 Momo 主题的 #nav-indicator 实现，改为适配本站的 ClientRouter 生命周期。
-   */
-  onPageScoped((cleanup) => {
-    const list = document.getElementById('nav-bar-list');
-    const indicator = document.getElementById('nav-indicator');
-    if (!list || !indicator) return;
-
-    const currentLink = () =>
-      list.querySelector<HTMLAnchorElement>('a[data-nav-path][aria-current="page"]');
-
-    /** 把透明描边移到指定链接；没有目标（移动端或文章页）则隐藏。 */
-    const moveTo = (link: HTMLAnchorElement | null) => {
-      if (!link || !list.offsetWidth) {
-        indicator.style.opacity = '0';
-        return;
-      }
-      const listRect = list.getBoundingClientRect();
-      const linkRect = link.getBoundingClientRect();
-      const style = getComputedStyle(list);
-      const x = linkRect.left - listRect.left - (parseFloat(style.borderLeftWidth) || 0);
-      const y = linkRect.top - listRect.top - (parseFloat(style.borderTopWidth) || 0);
-      indicator.style.top = `${y}px`;
-      indicator.style.height = `${linkRect.height}px`;
-      indicator.style.width = `${linkRect.width}px`;
-      indicator.style.transform = `translateX(${x}px)`;
-      indicator.style.opacity = '1';
-    };
-
-    const sync = () => moveTo(currentLink());
-
-    // 只响应普通左键：Ctrl / 中键等会开新标签页，不该抢走当前页色块
-    const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>('a[data-nav-path]')
-        : null;
-      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
-      moveTo(link);
-    };
-    list.addEventListener('click', onClick);
-
-    // 视口缩放、字体到位、横向滚动都会改变链接尺寸，重量一次
-    let raf = 0;
-    const remeasure = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(sync);
-    };
-    const observer = new ResizeObserver(remeasure);
-    observer.observe(list);
-    list.addEventListener('scroll', remeasure, { passive: true });
-    document.fonts?.ready.then(remeasure).catch(() => {});
-
-    // 导航被取消时弹回真实的当前页（ClientRouter 的 abort 信号）
-    const onPrepare = (event: Event) => {
-      const signal = (event as Event & { signal?: AbortSignal }).signal;
-      signal?.addEventListener('abort', sync, { once: true });
-    };
-    document.addEventListener('astro:before-preparation', onPrepare);
-
-    cleanup(() => {
-      list.removeEventListener('click', onClick);
-      list.removeEventListener('scroll', remeasure);
-      observer.disconnect();
-      cancelAnimationFrame(raf);
-      document.removeEventListener('astro:before-preparation', onPrepare);
-    });
-
-    sync();
-  });
-</script>
 
 <HeaderLogoFracture />
 <HeaderLogoScrollHide />
