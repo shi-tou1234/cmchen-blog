@@ -30,8 +30,9 @@ const toolsPage = getRelativeLocaleUrl(currentLang, "/tools/");
     <!-- logo -->
     <div class="pr-3 md:pr-5 py-2 z-30 shrink-0 header-logo col-start-1">
         <a href={ indexPage } >
-            <span class="header-slice-text text-2xl md:text-3xl font-bold" data-text={siteInfo.title} data-header-logo="true">
-              <span class="header-slice-text__base">{ siteInfo.title }</span>
+            <span class="sr-only">{siteInfo.title}</span>
+            <span class="header-slice-text" aria-hidden="true" data-header-logo="true">
+              <span class="header-slice-text__base"></span>
               <span class="header-slice-text__shards" aria-hidden="true"></span>
             </span>
         </a>
@@ -212,6 +213,9 @@ const toolsPage = getRelativeLocaleUrl(currentLang, "/tools/");
   position: relative;
   display: inline-grid;
   grid-template-areas: "stack";
+  width: 122px;
+  aspect-ratio: 281.85 / 67.61;
+  vertical-align: middle;
   color: var(--text-color);
   cursor: pointer;
   user-select: none;
@@ -259,15 +263,21 @@ const toolsPage = getRelativeLocaleUrl(currentLang, "/tools/");
   grid-area: stack;
 }
 
+/* 签名和悬停碎片共用同一张透明蒙版，墨色跟随主题。 */
+.header-slice-text__base,
+.header-slice-text__fragment {
+  background-color: currentColor;
+  mask: url("../assets/cmchen.svg") center / contain no-repeat;
+}
+
 .header-slice-text__base {
   position: relative;
   z-index: 2;
   white-space: pre;
-  transition: opacity 180ms ease, filter 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), letter-spacing 220ms ease;
+  transition: opacity 180ms ease, filter 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   opacity: calc(1 - var(--fracture-progress) * 0.26);
   filter: blur(calc(var(--fracture-progress) * 0.22px));
   transform: translate3d(0, calc(var(--fracture-progress) * -0.7px), 0) scale(calc(1 + var(--fracture-progress) * 0.012));
-  letter-spacing: calc(var(--fracture-progress) * 0.025em);
 }
 
 .header-slice-text__shards {
