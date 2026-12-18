@@ -406,6 +406,13 @@ const aboutPersonal: AboutPersonal = {
         "全站补充代码注释并核对实现，更新 README 中过期的功能与用法说明",
         "清理过期任务文档与旧构建日志，包名改为 cmchen-blog 并升至 1.0.0"
       ]
+    },
+    {
+      "date": "2026.12.18",
+      "content": [
+        "顶栏标题换成带焊盘收笔的 cmchen 手写签名，墨色随主题变化",
+        "签名与悬停碎裂层共用 SVG 蒙版，并保留隐藏的站点名供屏幕阅读器读取"
+      ]
     }
   ],
   "musicTracks": [
