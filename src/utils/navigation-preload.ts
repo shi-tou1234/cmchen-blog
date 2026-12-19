@@ -12,20 +12,21 @@ const cardImage = (source?: Element) =>
 // 只在从页首进入时暂缓屏外排版。历史返回和锚点跳转需要立即得到准确的高度。
 function stageLayout(page: Document, transition: ViewTransition) {
   const blocks = page.querySelectorAll<HTMLElement>(
-    '#post-reading-shell .markdown-content > :is(p,ul,ol,blockquote,div,pre):nth-child(n+8), [data-archive-post]',
+    '#post-reading-shell .markdown-content > :is(p,ul,ol,blockquote,div,pre):nth-child(n+8), [data-archive-post], .post-card[data-card-reveal] .post-card__surface',
   );
   if (!blocks.length) return;
   for (const block of blocks) block.dataset.routeDeferred = '';
 
-  // 快照动画结束后逐帧恢复正常布局，避免整篇公式在同一帧集中排版。
-  let index = 0;
-  const release = (end: number) => {
-    while (index < end) blocks[index++].removeAttribute('data-route-deferred');
+  // 从页尾恢复，避免靠近视口的长列表与动画收尾挤在同一帧。
+  const batchSize = page.getElementById('post-reading-shell') ? 2 : 4;
+  let remaining = blocks.length;
+  const release = (count: number) => {
+    while (remaining && count-- > 0) blocks[--remaining].removeAttribute('data-route-deferred');
   };
   const batch = () => {
     if (blocks[0].isConnected) {
-      release(Math.min(index + 4, blocks.length));
-      if (index < blocks.length) return requestAnimationFrame(batch);
+      release(batchSize);
+      if (remaining) return requestAnimationFrame(batch);
     }
     document.removeEventListener('click', flush, true);
   };
