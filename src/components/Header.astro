@@ -6,22 +6,13 @@ import FontSizeControl from "./control/FontSizeControl.astro"
 import headerContact from "@/data/header-contact"
 import siteInfo from "@/data/site-info"
 import HeaderLogoFracture from "./header/HeaderLogoFracture.astro"
-import HeaderLogoScrollHide from "./header/HeaderLogoScrollHide.astro"
-import CopyEmail from "./header/CopyEmail.astro"
 import RunningDays from "./header/RunningDays.astro"
-import HeaderScroll from "./header/HeaderScroll.astro"
 import PagefindLoader from "./header/PagefindLoader.astro"
 
-import i18nit from '@i18n/translation'
-import { getRelativeLocaleUrl } from '@utils/url-utils';
-
-const currentLang = 'zh-cn';
-const t = i18nit(currentLang);
-
-const indexPage = getRelativeLocaleUrl(currentLang, "/");
-const archivesPage = getRelativeLocaleUrl(currentLang, "/archives/");
-const aboutPage = getRelativeLocaleUrl(currentLang, "/about/");
-const toolsPage = getRelativeLocaleUrl(currentLang, "/tools/");
+interface Props {
+  navItems: { href: string; label: string }[];
+}
+const { navItems } = Astro.props;
 
 /** 比较路径时忽略末尾斜杠：/archives 与 /archives/ 视为同一页 */
 const normalizePath = (path: string) => {
@@ -30,13 +21,6 @@ const normalizePath = (path: string) => {
 };
 const currentPath = normalizePath(Astro.url.pathname);
 const isCurrentPage = (path: string) => normalizePath(path) === currentPath;
-
-const navItems = [
-  { href: indexPage, label: t("header.home") },
-  { href: archivesPage, label: t("header.archive") },
-  { href: aboutPage, label: t("header.about") },
-  { href: toolsPage, label: t("header.tools") },
-];
 
 /** 导航链接共用样式：链接全透明，当前页由透明的 #nav-indicator 描边 + 文字色/下划线区分 */
 const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg px-2 lg:px-3 py-1 mx-1 hover:text-current shrink-0 bg-transparent";
@@ -47,7 +31,7 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
 <div class="header-inner relative grid grid-cols-[auto_1fr_auto] items-center pt-2 md:py-4 text-[var(--text-color)] max-w-[var(--header-width)] mx-auto">
     <!-- logo -->
     <div class="pr-3 md:pr-5 py-2 z-30 shrink-0 header-logo col-start-1">
-        <a href={ indexPage } aria-label={siteInfo.title}>
+        <a href={navItems[0].href} aria-label={siteInfo.title}>
             <span class="header-slice-text" aria-hidden="true" data-header-logo="true">
               <span class="header-slice-text__base"></span>
               <span class="header-slice-text__shards" aria-hidden="true"></span>
@@ -363,7 +347,12 @@ const navLinkClass = "nav-link-item relative z-10 transition-colors rounded-lg p
 </style>
 
 <HeaderLogoFracture />
-<HeaderLogoScrollHide />
-<CopyEmail />
-<HeaderScroll />
 <PagefindLoader />
+
+<script>
+  import './header/HeaderLogoScrollHide';
+  import './header/CopyEmail';
+  import './header/HeaderScroll';
+  import '@utils/search-modal';
+  import '@utils/navigation-preload';
+</script>
