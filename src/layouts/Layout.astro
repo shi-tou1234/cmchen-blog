@@ -199,7 +199,8 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
             pendingNavTarget = null;
             navStalled = false;
             hideLoadingOverlay();
-            updateGlobalProgress();
+            progressBar = null;
+            onGlobalProgressScroll();
         });
 
         // 3. 兜底方案：页面完全加载完成（包括资源）——导航成功

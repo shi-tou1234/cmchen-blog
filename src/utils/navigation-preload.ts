@@ -9,6 +9,36 @@ const assets = baseUrl('/_astro/');
 const cardImage = (source?: Element) =>
   source?.closest('.post-card')?.querySelector<HTMLImageElement>('.post-card__image');
 
+// 只在从页首进入时暂缓屏外排版。历史返回和锚点跳转需要立即得到准确的高度。
+function stageLayout(page: Document, transition: ViewTransition) {
+  const blocks = page.querySelectorAll<HTMLElement>(
+    '#post-reading-shell .markdown-content > :is(p,ul,ol,blockquote,div,pre):nth-child(n+8), [data-archive-post]',
+  );
+  if (!blocks.length) return;
+  for (const block of blocks) block.dataset.routeDeferred = '';
+
+  // 快照动画结束后逐帧恢复正常布局，避免整篇公式在同一帧集中排版。
+  let index = 0;
+  const release = (end: number) => {
+    while (index < end) blocks[index++].removeAttribute('data-route-deferred');
+  };
+  const batch = () => {
+    if (blocks[0].isConnected) {
+      release(Math.min(index + 4, blocks.length));
+      if (index < blocks.length) return requestAnimationFrame(batch);
+    }
+    document.removeEventListener('click', flush, true);
+  };
+  // 快速点击目录、文内链接或筛选时，先恢复精确的定位和动画起点。
+  const flush = (event: MouseEvent) => {
+    if (event.target instanceof Element && event.target.closest('[data-toc-target], a[href^="#"], .archive-explorer button')) {
+      release(blocks.length);
+    }
+  };
+  document.addEventListener('click', flush, true);
+  transition.finished.then(() => requestAnimationFrame(batch), batch);
+}
+
 function routeKey(pathname: string) {
   const path = pathname.slice(base.length).replace(/\/$/, '');
   if (!path || /^\d+$/.test(path)) return '/[...page]';
@@ -72,7 +102,15 @@ if (import.meta.env.PROD) {
   });
 
   // 换页时浏览器可能等待图片解码再执行脚本，先并行下载新页面的模块。
-  document.addEventListener('astro:before-swap', ({ newDocument, sourceElement }) => {
+  document.addEventListener('astro:before-swap', ({ newDocument, sourceElement, to, navigationType, viewTransition }) => {
+    // 快速连点时 ClientRouter 会跳过上一次过渡，此时 ready 按规范以 AbortError 结束。
+    viewTransition.ready.catch(error => {
+      if (error.name !== 'AbortError') throw error;
+    });
+    if (navigationType !== 'traverse' && !to.hash && CSS.supports('content-visibility', 'auto')
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stageLayout(newDocument, viewTransition);
+    }
     // 仅复用同一篇文章已加载的本地缩略图，原图显示后释放背景。
     const card = cardImage(sourceElement);
     if (card?.naturalWidth && card.currentSrc.startsWith(location.origin + base + 'covers/cards/')) {

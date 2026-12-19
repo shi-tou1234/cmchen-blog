@@ -213,9 +213,10 @@ function initMobileFab() {
 
   // 阅读进度环
   const progress = document.getElementById('mobile-fab-progress');
+  const mobile = window.matchMedia('(max-width: 767px)');
   let lastActiveId = '';
   const updateProgress = () => {
-    if (!(progress instanceof SVGCircleElement)) return;
+    if (!mobile.matches || !(progress instanceof SVGCircleElement)) return;
     const doc = document.documentElement;
     const max = doc.scrollHeight - window.innerHeight;
     const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
@@ -240,6 +241,7 @@ function initMobileFab() {
   };
 
   window.addEventListener('scroll', updateProgress, { passive: true, signal });
+  mobile.addEventListener('change', updateProgress, { signal });
   updateProgress();
 
   setOpen(false);
