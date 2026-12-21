@@ -134,7 +134,7 @@ const navItems = [
    */
   import { createModalController } from '@utils/modal';
   import { onPageLifecycle } from '@utils/page-lifecycle';
-  import { initBackToTop } from '@utils/back-to-top';
+  import '@utils/back-to-top';
 
   const seenKey = 'cmchen_blog_update_seen_version_v1';
   const byId = (id: string) => document.getElementById(id);
@@ -183,9 +183,6 @@ const navItems = [
   onPageLifecycle(() => {
     bindDialog('guide');
     bindDialog('update');
-    if (!document.querySelector('.post-right-sidebar')) {
-      initBackToTop(byId('backtop-global'), byId('progress-circle-global'), { shownDisplay: 'flex' });
-    }
   });
 </script>
 

@@ -1,11 +1,7 @@
-/** 顶栏滚动状态：滚动超过 4px 时给 #main-header 加 header-scrolled，离开页面时移除监听 */
 import { onPageScoped } from '@utils/page-lifecycle';
+import { onPageScroll } from '@utils/scroll';
 
-onPageScoped(cleanup => {
+onPageScoped(() => {
   const header = document.getElementById('main-header');
-  if (!header) return;
-  const update = () => header.classList.toggle('header-scrolled', window.scrollY > 4);
-  update();
-  window.addEventListener('scroll', update, { passive: true });
-  cleanup(() => window.removeEventListener('scroll', update));
+  if (header) onPageScroll(({ y }) => header.classList.toggle('header-scrolled', y > 4));
 });
